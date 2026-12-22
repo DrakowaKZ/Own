@@ -8,6 +8,7 @@
 #pragma once
 
 #include <Source/Arsenal/ArsenalTypes.h>
+#include <Source/Arsenal/RecordedMotions.h>
 #include <Source/Arsenal/WeaponPose.h>
 #include <Source/Powers/PowerEffects.h>
 
@@ -29,6 +30,7 @@ namespace MultiplayerSample
         struct Movement
         {
             float m_runAmount = 0.0f; //!< Speed compared to a sprint
+            AZ::Vector3 m_velocity = AZ::Vector3::CreateZero(); //!< On the ground in the space of the character, meters per second
             float m_aimPitch = 0.0f; //!< Angle in radians that the player looks up
             bool m_isOnGround = true; //!< And neither jumping nor crouching, so the feet can take a stance
             bool m_isDying = false;
@@ -54,6 +56,10 @@ namespace MultiplayerSample
             const AZ::Data::Asset<AZ::RPI::MaterialAsset>& glowAsset);
         void ShowWeapon(WeaponId weapon);
         void HideWeapon();
+        //! Plays the movements of real people. Returns the weapon in their hands.
+        WeaponPose UpdateRecording(EMotionFX::ActorInstance& actorInstance, const Movement& movement, float deltaTime);
+        void DrawWeapon(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, float deltaTime);
+        void DrawRecordedSwing(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, float fromSeconds);
         void DrawBow(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose);
         void DrawSwing(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, const WeaponPose& carry, float fromSeconds,
             const AZ::Vector3& fromCenter);
@@ -75,6 +81,11 @@ namespace MultiplayerSample
         float m_attackSeconds = 0.0f;
         WeaponPose m_attackStart; //!< Pose at the start of the attack, which can be the end of another attack
         WeaponPose m_lastPose;
+        RecordedMotions m_recordings;
+        float m_runTurn = 0.0f; //!< Angle in radians of the legs while running diagonally
+        float m_legAmount = 1.0f; //!< How much the legs follow a recording
+        AZ::Vector3 m_lastGrip = AZ::Vector3::CreateZero(); //!< In the world, for the trail of a recorded swing
+        AZ::Vector3 m_lastTip = AZ::Vector3::CreateZero();
         float m_hitStopSeconds = 0.0f;
         AZ::Vector3 m_lastCenter = AZ::Vector3::CreateZero(); //!< Middle between the shoulders in the world
 

@@ -190,6 +190,7 @@ namespace MultiplayerSample
         if (m_meshes != nullptr) // Nothing gets rendered on a headless server
         {
             LoadModels();
+            m_recordings.Load();
         }
     }
 
@@ -210,6 +211,7 @@ namespace MultiplayerSample
             }
         }
         m_meshes = nullptr;
+        m_recordings.Unload();
         m_effects.Deactivate();
     }
 
@@ -299,6 +301,11 @@ namespace MultiplayerSample
         m_hitStopSeconds = 0.0f;
         m_equipAmount = 1.0f;
         m_equipSeconds = EquipSeconds;
+        m_isCasting = false;
+        if (m_recordings.HasWeapon(weapon))
+        {
+            m_recordings.Play(GetAttackMotion(weapon, step), GetWeaponDef(weapon).m_attacks[step].m_hitSeconds, 0.10f);
+        }
     }
 
     void ArsenalVisuals::StartCast(PowerId power, const AZ::Vector3& direction)
@@ -382,7 +389,9 @@ namespace MultiplayerSample
         m_groundAmount += ((movement.m_isOnGround ? 1.0f : 0.0f) - m_groundAmount) * follow;
         m_idleSeconds += deltaTime;
         m_castSeconds += deltaTime;
-        m_isCasting = m_isCasting && m_castSeconds < GetCastSeconds(m_castPower);
+        const bool isRecorded = m_recordings.HasWeapon(weapon);
+        // Update() of the recordings knows when a recorded power is over
+        m_isCasting = m_isCasting && (isRecorded || m_castSeconds < GetCastSeconds(m_castPower));
         ShowWeapon(weapon);
         if (m_weapon == WeaponId::None)
         {
@@ -404,6 +413,30 @@ namespace MultiplayerSample
         }
 
         const float lastAttackSeconds = m_attackSeconds;
+        if (isRecorded)
+        {
+            if (movement.m_isDying)
+            {
+                HideWeapon();
+                return;
+            }
+            const WeaponPose recorded = UpdateRecording(*actorInstance, movement, deltaTime);
+            actorInstance->UpdateSkinningMatrices();
+            const AZ::Transform player = actorInstance->GetWorldSpaceTransform().ToAZTransform();
+            const AZ::Vector3 center = (skeleton.GetPosition(PoseJoint::LeftArm) + skeleton.GetPosition(PoseJoint::RightArm)) * 0.5f;
+            const AZ::Vector3 grip = center + recorded.m_grip;
+            DrawWeapon(player, grip, recorded, deltaTime);
+            if (m_weapon == WeaponId::Bow)
+            {
+                DrawBow(player, grip, recorded);
+            }
+            else
+            {
+                DrawRecordedSwing(player, grip, recorded, lastAttackSeconds);
+            }
+            return;
+        }
+
         const WeaponPose carry = GetCarryPose(m_weapon, m_runAmount, m_idleSeconds);
         WeaponPose pose = carry;
         if (m_isAttacking)
@@ -446,7 +479,6 @@ namespace MultiplayerSample
             pose.m_lean -= movement.m_aimPitch * pose.m_stringHold * 0.4f;
         }
 
-        const Model& model = m_models[static_cast<size_t>(m_weapon)];
         if (movement.m_isDying)
         {
             // The falling body lets go of the weapon
@@ -459,6 +491,20 @@ namespace MultiplayerSample
         const AZ::Vector3 lastCenter = m_lastCenter;
         m_lastCenter = player.TransformPoint(grip - pose.m_grip);
 
+        DrawWeapon(player, grip, pose, deltaTime);
+        if (m_weapon == WeaponId::Bow)
+        {
+            DrawBow(player, grip, pose);
+        }
+        else if (m_isAttacking)
+        {
+            DrawSwing(player, grip, pose, carry, lastAttackSeconds, lastCenter);
+        }
+    }
+
+    void ArsenalVisuals::DrawWeapon(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, float deltaTime)
+    {
+        const Model& model = m_models[static_cast<size_t>(m_weapon)];
         if (model.m_mesh.IsValid())
         {
             // A new weapon grows into the hand
@@ -468,13 +514,107 @@ namespace MultiplayerSample
             m_meshes->SetVisible(model.m_mesh, true);
             m_meshes->SetTransform(model.m_mesh, player * inHand, scale);
         }
-        if (m_weapon == WeaponId::Bow)
+    }
+
+    WeaponPose ArsenalVisuals::UpdateRecording(EMotionFX::ActorInstance& actorInstance, const Movement& movement, float deltaTime)
+    {
+        const AZ::Transform player = actorInstance.GetWorldSpaceTransform().ToAZTransform();
+        if (m_isCasting && m_castSeconds <= deltaTime)
         {
-            DrawBow(player, grip, pose);
+            const AZ::Vector3 direction = player.GetRotation().GetInverseFast().TransformVector(m_castDirection);
+            constexpr float CastHitSeconds = 0.12f;
+            const RecordedMotion cast = GetCastMotion(m_castPower, direction);
+            m_isCasting = m_recordings.Has(cast);
+            // A power interrupts an attack only for the eye
+            m_isAttacking = m_isAttacking && !m_isCasting;
+            m_recordings.Play(cast, CastHitSeconds, 0.08f);
         }
-        else if (m_isAttacking)
+
+        const float moveSpeed = movement.m_velocity.GetLength();
+        const bool isRunning = movement.m_isOnGround && moveSpeed > (m_recordings.GetRunSpeed(m_recordings.GetPlaying()) > 0.0f ? 0.3f : 0.6f);
+        const RecordedMotion loop = isRunning ? GetRunMotion(m_weapon, movement.m_velocity) : GetIdleMotion(m_weapon);
+        const bool isActing = m_isAttacking || m_isCasting;
+        if (isActing ? m_recordings.IsFinished() : m_recordings.GetPlaying() != loop)
         {
-            DrawSwing(player, grip, pose, carry, lastAttackSeconds, lastCenter);
+            m_recordings.Play(loop, 0.0f, isActing ? 0.25f : 0.18f);
+            m_isAttacking = false;
+            m_isCasting = false;
+        }
+
+        float speed = 1.0f;
+        if (m_isAttacking)
+        {
+            constexpr float HitStopSpeed = 0.08f;
+            speed = m_hitStopSeconds > 0.0f ? HitStopSpeed : 1.0f;
+            m_hitStopSeconds -= deltaTime;
+            m_attackSeconds += deltaTime * speed;
+        }
+        const float recordedSpeed = m_recordings.GetRunSpeed(m_recordings.GetPlaying());
+        if (recordedSpeed > 0.0f)
+        {
+            // The feet keep up with the ground
+            speed = AZ::GetClamp(moveSpeed / recordedSpeed, 0.6f, 1.9f);
+        }
+
+        // Runs and standing people use the whole body. An attack while running leaves the legs to the animation graph, and so does a jump.
+        // A dash always takes everything.
+        const bool isDashing = m_isCasting && m_castPower == PowerId::Dash;
+        const float standing = m_groundAmount * (1.0f - AZ::GetClamp(m_runAmount * 4.0f, 0.0f, 1.0f));
+        const float follow = AZ::GetClamp(deltaTime * 14.0f, 0.0f, 1.0f);
+        const float legAmount = isDashing ? 1.0f : recordedSpeed > 0.0f ? m_groundAmount : standing;
+        m_legAmount += (legAmount - m_legAmount) * follow;
+        m_recordings.Update(actorInstance, m_legAmount, deltaTime * speed);
+
+        ActorSkeleton skeleton(actorInstance);
+        // Diagonal runs turn the legs, while the upper body keeps looking ahead
+        m_runTurn += ((recordedSpeed > 0.0f ? GetRunTurn(movement.m_velocity) : 0.0f) - m_runTurn) * follow;
+        if (AZStd::abs(m_runTurn) > 0.01f)
+        {
+            skeleton.Rotate(PoseJoint::Hips, AZ::Quaternion::CreateRotationZ(m_runTurn));
+            skeleton.Rotate(PoseJoint::Spine, AZ::Quaternion::CreateRotationZ(-m_runTurn));
+        }
+        const bool isDrawing = m_weapon == WeaponId::Bow && m_isAttacking &&
+            m_attackSeconds < GetWeaponDef(WeaponId::Bow).m_attacks[m_attackStep].m_hitSeconds;
+        if (isDrawing)
+        {
+            // Aim up and down with the back
+            const AZ::Quaternion third = AZ::Quaternion::CreateRotationX(movement.m_aimPitch / 3.0f);
+            skeleton.Rotate(PoseJoint::Spine, third);
+            skeleton.Rotate(PoseJoint::Spine1, third);
+            skeleton.Rotate(PoseJoint::Spine2, third);
+        }
+        return ReadWeaponPose(skeleton, m_weapon, isDrawing);
+    }
+
+    void ArsenalVisuals::DrawRecordedSwing(
+        const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, float fromSeconds)
+    {
+        const WeaponDef& weapon = GetWeaponDef(m_weapon);
+        const AZ::Vector3 worldGrip = player.TransformPoint(grip);
+        const AZ::Vector3 worldTip = player.TransformVector(pose.GetTipDirection());
+        const AZ::Vector3 lastGrip = m_lastGrip;
+        const AZ::Vector3 lastTip = m_lastTip;
+        m_lastGrip = worldGrip;
+        m_lastTip = worldTip;
+
+        const AttackDef& attack = weapon.m_attacks[m_attackStep];
+        if (!m_isAttacking || attack.m_hit.m_kind == PowerKind::Projectile || m_attackSeconds < attack.m_hitSeconds - 0.09f ||
+            fromSeconds > attack.m_hitSeconds + 0.13f || worldTip.Dot(lastTip) < -0.9f)
+        {
+            return;
+        }
+
+        // Go around in small steps, because a fast swing turns far within one frame
+        const float innerLength = weapon.m_length * (m_weapon == WeaponId::Sword ? 0.25f : 0.60f);
+        constexpr int Steps = 8;
+        for (int i = 0; i < Steps; ++i)
+        {
+            const auto at = [&](int step, float length)
+            {
+                const float amount = static_cast<float>(step) / static_cast<float>(Steps);
+                return lastGrip.Lerp(worldGrip, amount) + lastTip.Slerp(worldTip, amount) * length;
+            };
+            m_effects.PlaySwing(weapon.m_element, at(i, innerLength), at(i, weapon.m_length), at(i + 1, innerLength), at(i + 1, weapon.m_length));
         }
     }
 

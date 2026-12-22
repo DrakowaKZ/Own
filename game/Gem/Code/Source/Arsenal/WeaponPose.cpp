@@ -913,4 +913,60 @@ namespace MultiplayerSample
         }
         return grip;
     }
+
+    WeaponPose ReadWeaponPose(const IPoseSkeleton& skeleton, WeaponId weapon, bool isDrawingBow)
+    {
+        struct Fist
+        {
+            V m_center;
+            V m_along; // From the pinky to the index finger
+            V m_fingers;
+        };
+        const auto readFist = [&skeleton](bool left)
+        {
+            const V wrist = skeleton.GetPosition(GetHand(left));
+            const V along = (skeleton.GetFingerPosition(left, 0, 0) - skeleton.GetFingerPosition(left, FingerCount - 1, 0)).GetNormalizedSafe();
+            V fingers = skeleton.GetFingerPosition(left, 1, 0) - wrist;
+            fingers = (fingers - along * fingers.Dot(along)).GetNormalizedSafe();
+            const V palm = along.Cross(fingers) * (left ? -1.0f : 1.0f);
+            return Fist{ wrist + fingers * PalmDistance + palm * PalmDepth, along, fingers };
+        };
+
+        const V center = (skeleton.GetPosition(PoseJoint::LeftArm) + skeleton.GetPosition(PoseJoint::RightArm)) * 0.5f;
+        const bool isBow = weapon == WeaponId::Bow;
+        const Fist fist = readFist(isBow);
+        const Fist other = readFist(!isBow);
+        WeaponPose pose;
+        pose.m_grip = fist.m_center - center;
+        V tip = fist.m_along;
+        V edge = fist.m_fingers;
+        const V between = fist.m_center - other.m_center;
+        const float distance = between.GetLength();
+        if (isBow)
+        {
+            if (isDrawingBow)
+            {
+                pose.m_stringHold = 1.0f;
+                pose.m_draw = AZ::GetClamp((distance - BowStringDistance) / BowDrawLength, 0.0f, 1.0f);
+                edge = distance > 0.05f ? between / distance : edge;
+                tip = tip - edge * tip.Dot(edge);
+            }
+        }
+        else if (weapon != WeaponId::Sword && distance > 0.08f)
+        {
+            // A long handle goes through both fists, as long as the second one still holds it
+            const float closeness = 1.0f - Smooth((distance - 0.50f) / 0.20f);
+            const float aligned = Smooth((tip.Dot(between / distance) - 0.40f) / 0.30f);
+            pose.m_twoHands = closeness * aligned;
+            tip = tip.Lerp(between / distance, pose.m_twoHands);
+        }
+        // Broken hands must not break the weapon
+        if (tip.GetLength() < 0.01f || tip.Cross(edge).GetLength() < 0.01f)
+        {
+            tip = V::CreateAxisZ();
+            edge = V::CreateAxisY();
+        }
+        pose.m_rotation = MakeRotation(tip, edge);
+        return pose;
+    }
 }

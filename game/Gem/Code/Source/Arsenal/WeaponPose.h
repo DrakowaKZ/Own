@@ -120,4 +120,7 @@ namespace MultiplayerSample
     //! Moves the whole skeleton so that it holds the weapon in the given pose.
     //! Returns where the grip ended up in the space of the character, which can be closer than asked when it is out of reach.
     AZ::Vector3 ApplyWeaponPose(IPoseSkeleton& skeleton, WeaponId weapon, const WeaponPose& pose);
+
+    //! The other way around: finds the weapon in the hands of a skeleton that a recording moved. Only fills in the values of the weapon.
+    WeaponPose ReadWeaponPose(const IPoseSkeleton& skeleton, WeaponId weapon, bool isDrawingBow);
 }

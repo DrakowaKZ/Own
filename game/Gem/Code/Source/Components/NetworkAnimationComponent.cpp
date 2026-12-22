@@ -16,6 +16,12 @@
 #include <AzCore/Component/TransformBus.h>
 
 #if AZ_TRAIT_CLIENT
+#include <Atom/Feature/Mesh/MeshFeatureProcessorInterface.h>
+#include <Atom/RPI.Public/Scene.h>
+#include <Atom/RPI.Reflect/Material/MaterialAsset.h>
+#include <AtomLyIntegration/CommonFeatures/Material/MaterialComponentBus.h>
+#include <AzCore/Asset/AssetManager.h>
+#include <AzCore/Asset/AssetManagerBus.h>
 #include <DebugDraw/DebugDrawBus.h>
 #endif
 
@@ -57,6 +63,10 @@ namespace MultiplayerSample
         EMotionFX::Integration::AnimGraphComponentNotificationBus::Handler::BusConnect(GetEntityId());
 
         GetNetBindComponent()->AddEntityPreRenderEventHandler(m_preRenderEventHandler);
+
+#if AZ_TRAIT_CLIENT
+        LoadHuman();
+#endif
     }
 
     void NetworkAnimationComponent::OnDeactivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
@@ -99,6 +109,10 @@ namespace MultiplayerSample
         {
             return;
         }
+
+#if AZ_TRAIT_CLIENT
+        ShowHuman();
+#endif
 
         // velocity or movement direction are necessary for movement
         if (m_velocityParamId == InvalidParamIndex && m_movementDirectionParamId == InvalidParamIndex)
@@ -255,6 +269,50 @@ namespace MultiplayerSample
         }
 #endif
     }
+
+#if AZ_TRAIT_CLIENT
+    void NetworkAnimationComponent::LoadHuman()
+    {
+        // Only somebody who sees the character needs it. A headless server keeps the mannequin with its hit volumes.
+        if (AZ::RPI::Scene::GetFeatureProcessorForEntity<AZ::Render::MeshFeatureProcessorInterface>(GetEntityId()) == nullptr)
+        {
+            return;
+        }
+        AZ::Data::AssetId assetId;
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(assetId, &AZ::Data::AssetCatalogRequestBus::Events::GetAssetIdByPath,
+            "humans/kachujin.actor", azrtti_typeid<EMotionFX::Integration::ActorAsset>(), false);
+        if (assetId.IsValid())
+        {
+            m_humanAsset = AZ::Data::AssetManager::Instance().GetAsset<EMotionFX::Integration::ActorAsset>(
+                assetId, AZ::Data::AssetLoadBehavior::PreLoad);
+        }
+    }
+
+    void NetworkAnimationComponent::ShowHuman()
+    {
+        // The mannequin comes first, because its own loading would replace the human again
+        if (!m_humanAsset.IsReady() || m_actorRequests == nullptr || m_actorRequests->GetActorInstance() == nullptr)
+        {
+            return;
+        }
+        const AZ::Data::Asset<EMotionFX::Integration::ActorAsset> human = m_humanAsset;
+        m_humanAsset = {};
+
+        AZ::Data::AssetId materialId;
+        AZ::Data::AssetCatalogRequestBus::BroadcastResult(materialId, &AZ::Data::AssetCatalogRequestBus::Events::GetAssetIdByPath,
+            "humans/kachujin.azmaterial", azrtti_typeid<AZ::RPI::MaterialAsset>(), false);
+        AZ::Render::MaterialComponentRequestBus::Event(GetEntityId(), &AZ::Render::MaterialComponentRequestBus::Events::ClearMaterialMap);
+        AZ::Render::MaterialComponentRequestBus::Event(
+            GetEntityId(), &AZ::Render::MaterialComponentRequestBus::Events::SetMaterialAssetIdOnDefaultSlot, materialId);
+
+        // The animation graph starts again with the new body
+        m_actorRequests->SetActorAsset(human);
+        if (m_actorRequests != nullptr)
+        {
+            m_actorRequests->EnableInstanceUpdate(false);
+        }
+    }
+#endif
 
     void NetworkAnimationComponent::OnActorInstanceCreated([[maybe_unused]] EMotionFX::ActorInstance* actorInstance)
     {

@@ -27,6 +27,8 @@ set(FILES
     Source/Arsenal/ArsenalHud.h
     Source/Arsenal/ArsenalVisuals.cpp
     Source/Arsenal/ArsenalVisuals.h
+    Source/Arsenal/RecordedMotions.cpp
+    Source/Arsenal/RecordedMotions.h
     Source/Arsenal/WeaponPose.cpp
     Source/Arsenal/WeaponPose.h
     Source/Powers/HudCanvas.cpp

@@ -79,6 +79,8 @@ namespace MultiplayerSample
         {
             const AZ::Vector3 velocity = playerMovement->GetSelfGeneratedVelocity();
             movement.m_runAmount = AZ::Vector2(velocity.GetX(), velocity.GetY()).GetLength() / AZStd::max(playerMovement->GetSprintSpeed(), 0.1f);
+            const AZ::Vector3 local = GetEntity()->GetTransform()->GetWorldTM().GetRotation().GetInverseFast().TransformVector(velocity);
+            movement.m_velocity = AZ::Vector3(local.GetX(), local.GetY(), 0.0f);
         }
         if (const auto* animation = GetEntity()->FindComponent<NetworkAnimationComponent>())
         {

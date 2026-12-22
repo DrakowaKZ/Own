@@ -26,4 +26,12 @@
 | 3 | Молот | два широких замаха и удар в землю с волной |
 | 4 | Лук | две быстрые стрелы и одна усиленная |
 
-Числа — в [`ArsenalTypes.cpp`](game/Gem/Code/Source/Arsenal/ArsenalTypes.cpp), движения всего тела для оружия и сил — в [`WeaponPose.cpp`](game/Gem/Code/Source/Arsenal/WeaponPose.cpp). Модели создаёт [`make_weapons.py`](tools/make_weapons.py): `python tools/make_weapons.py game/Weapons`. Меню открывают Esc и F10, клавиша 1 теперь занята мечом.
+Числа — в [`ArsenalTypes.cpp`](game/Gem/Code/Source/Arsenal/ArsenalTypes.cpp), движения людей — в [`RecordedMotions.cpp`](game/Gem/Code/Source/Arsenal/RecordedMotions.cpp), запасные движения без файлов Mixamo — в [`WeaponPose.cpp`](game/Gem/Code/Source/Arsenal/WeaponPose.cpp). Модели создаёт [`make_weapons.py`](tools/make_weapons.py): `python tools/make_weapons.py game/Weapons`. Меню открывают Esc и F10, клавиша 1 теперь занята мечом.
+
+## Персонаж и движения людей
+
+Персонаж Kachujin и записи движений — с [mixamo.com](https://www.mixamo.com). Сами файлы нельзя выкладывать, поэтому их нет в репозитории: каждый скачивает их под своим входом. Без них игра работает с манекеном и движениями, нарисованными кодом.
+
+1. Персонаж `Kachujin`: FBX Binary, T-pose.
+2. Наборы `Pro Sword and Shield Pack`, `Pro Melee Axe Pack`, `Pro Magic Pack`, `Pro Longbow Pack`: FBX Binary, 30 fps, Without Skin. Распаковать каждый в папку с его именем рядом с персонажем.
+3. `python tools/install_humans.py "<папка с файлами>" <папка игры>` раскладывает их в папку `Humans` игры и достаёт текстуры. Потом нужна обработка ассетов.
