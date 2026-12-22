@@ -10,10 +10,12 @@
 #include <Source/Components/NetworkAiComponent.h>
 #include <Multiplayer/Components/NetworkCharacterComponent.h>
 #include <Source/Components/NetworkAnimationComponent.h>
-#include <Source/Components/NetworkMatchComponent.h>
+#include <Source/MatchRules.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
+#include <Source/Components/NetworkTeleportCompatibleComponent.h>
 #include <Source/Components/Arsenal/PlayerArsenalComponent.h>
 #include <Source/Components/Powers/PlayerPowersComponent.h>
+#include <Multiplayer/Components/ISimplePlayerSpawner.h>
 #include <Multiplayer/Components/NetworkTransformComponent.h>
 #include <AzCore/Time/ITime.h>
 #include <AzFramework/Components/CameraBus.h>
@@ -141,8 +143,8 @@ namespace MultiplayerSample
         NetworkPlayerMovementComponentNetworkInput* playerInput = input.FindComponentInput<NetworkPlayerMovementComponentNetworkInput>();
 
         // Check current game-play state
-        INetworkMatch* networkMatchComponent = AZ::Interface<INetworkMatch>::Get();
-        if (networkMatchComponent && (networkMatchComponent->PlayerActionsAllowed() != AllowedPlayerActions::None))
+        const AllowedPlayerActions allowedActions = GetAllowedPlayerActions();
+        if (allowedActions != AllowedPlayerActions::None)
         {
             // View Axis are clamped and brought into the -1,1 range for transport across the network.
             // These are set if the player actions allow for rotation and/or all movement.
@@ -154,7 +156,7 @@ namespace MultiplayerSample
         m_viewYaw = 0.f;
         m_viewPitch = 0.f;
 
-        if (networkMatchComponent && (networkMatchComponent->PlayerActionsAllowed() == AllowedPlayerActions::All))
+        if (allowedActions == AllowedPlayerActions::All)
         {
             // Check if the user requested to toggle sprint-state
             if (m_toggleSprint)
@@ -296,9 +298,33 @@ namespace MultiplayerSample
 
         // At the end, track whether or not we were on the ground for this input so we can compare states when processing the next input.
         SetWasOnGround(onGround);
+
+#if AZ_TRAIT_SERVER
+        ReturnFromTheVoid();
+#endif
     }
 
 #if AZ_TRAIT_SERVER
+    void NetworkPlayerMovementComponentController::ReturnFromTheVoid()
+    {
+        // A match brings its players back itself; the open world has nothing below this height
+        constexpr float VoidHeight = -40.0f;
+        if (!IsNetEntityRoleAuthority() || AZ::Interface<INetworkMatch>::Get() != nullptr ||
+            GetEntity()->GetTransform()->GetWorldTranslation().GetZ() > VoidHeight)
+        {
+            return;
+        }
+
+        const auto* spawner = AZ::Interface<Multiplayer::ISimplePlayerSpawner>::Get();
+        auto* teleport = GetEntity()->FindComponent<NetworkTeleportCompatibleComponent>();
+        if (spawner != nullptr && teleport != nullptr)
+        {
+            SetSelfGeneratedVelocity(AZ::Vector3::CreateZero());
+            SetVelocityFromExternalSources(AZ::Vector3::CreateZero());
+            teleport->Teleport(spawner->GetNextSpawnPoint().GetTranslation());
+        }
+    }
+
     void NetworkPlayerMovementComponentController::HandleApplyImpulse([[maybe_unused]] AzNetworking::IConnection* connection, const AZ::Vector3& impulse, const bool& external)
     {
         if (external)

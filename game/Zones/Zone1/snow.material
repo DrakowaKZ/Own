@@ -1,0 +1,13 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "baseColor.factor": 0.4,
+        "baseColor.textureBlendMode": "Lerp",
+        "roughness.factor": 0.75,
+        "uv.tileU": 0.2,
+        "uv.tileV": 0.2,
+        "baseColor.textureMap": "./snow_basecolor.png",
+        "normal.textureMap": "./snow_normal.png"
+    }
+}

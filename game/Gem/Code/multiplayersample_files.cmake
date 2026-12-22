@@ -81,6 +81,7 @@ set(FILES
     Source/Components/Arsenal/PlayerArsenalComponent.h
     Source/Components/Powers/PlayerPowersComponent.cpp
     Source/Components/Powers/PlayerPowersComponent.h
+    Source/MatchRules.h
     Source/Powers/PowerHits.cpp
     Source/Powers/PowerHits.h
     Source/Powers/PowerTypes.cpp

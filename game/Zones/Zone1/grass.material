@@ -1,0 +1,13 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "baseColor.factor": 0.35,
+        "baseColor.textureBlendMode": "Lerp",
+        "roughness.factor": 0.95,
+        "uv.tileU": 0.3333333333333333,
+        "uv.tileV": 0.3333333333333333,
+        "baseColor.textureMap": "./grass_basecolor.png",
+        "normal.textureMap": "./grass_normal.png"
+    }
+}

@@ -9,7 +9,7 @@
 
 #include <Source/Components/AttachPlayerWeaponComponent.h>
 #include <Source/Components/NetworkAnimationComponent.h>
-#include <Source/Components/NetworkMatchComponent.h>
+#include <Source/MatchRules.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
 #include <Multiplayer/Components/NetBindComponent.h>
@@ -232,8 +232,7 @@ namespace MultiplayerSample
         // Inputs for your own component always exist
         auto* arsenalInput = input.FindComponentInput<PlayerArsenalComponentNetworkInput>();
 
-        const INetworkMatch* networkMatch = AZ::Interface<INetworkMatch>::Get();
-        const bool canAct = networkMatch && (networkMatch->PlayerActionsAllowed() == AllowedPlayerActions::All);
+        const bool canAct = GetAllowedPlayerActions() == AllowedPlayerActions::All;
         arsenalInput->m_wantedWeapon = static_cast<uint8_t>(m_wantedWeapon);
         arsenalInput->m_attackPressed = canAct && m_attackPressed;
         arsenalInput->m_attackHeld = canAct && m_attackHeld;

@@ -8,7 +8,7 @@
 #include <Source/Components/Powers/PlayerPowersComponent.h>
 
 #include <Source/Components/Arsenal/PlayerArsenalComponent.h>
-#include <Source/Components/NetworkMatchComponent.h>
+#include <Source/MatchRules.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
 #include <Multiplayer/Components/NetBindComponent.h>
@@ -146,8 +146,7 @@ namespace MultiplayerSample
         // Inputs for your own component always exist
         auto* powersInput = input.FindComponentInput<PlayerPowersComponentNetworkInput>();
 
-        const INetworkMatch* networkMatch = AZ::Interface<INetworkMatch>::Get();
-        const bool canAct = networkMatch && (networkMatch->PlayerActionsAllowed() == AllowedPlayerActions::All);
+        const bool canAct = GetAllowedPlayerActions() == AllowedPlayerActions::All;
         powersInput->m_requestedPowers = canAct ? m_requestedPowers : uint16_t(0);
         m_requestedPowers = 0;
     }
