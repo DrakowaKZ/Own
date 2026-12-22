@@ -10,6 +10,7 @@
 #include <Source/AutoGen/PlayerPowersComponent.AutoComponent.h>
 #include <AzCore/Component/TickBus.h>
 #include <AzCore/EBus/ScheduledEvent.h>
+#include <Source/Powers/PowerHits.h>
 #include <StartingPointInput/InputEventNotificationBus.h>
 
 #if AZ_TRAIT_CLIENT
@@ -74,20 +75,10 @@ namespace MultiplayerSample
 
         void TryCast(const PowerDef& power, const AZ::Vector3& moveDirection);
         AZ::Vector3 GetCastOrigin();
-        AZ::Vector3 FindAimPoint(const PowerDef& power, const AZ::Vector3& origin);
 
         uint16_t m_requestedPowers = 0;
 
 #if AZ_TRAIT_SERVER
-        struct Projectile
-        {
-            PowerId m_power;
-            uint16_t m_castId;
-            AZ::Vector3 m_position;
-            AZ::Vector3 m_direction;
-            float m_distanceLeft;
-        };
-
         struct Strike
         {
             PowerId m_power;
@@ -96,10 +87,8 @@ namespace MultiplayerSample
         };
 
         void UpdateServerPowers();
-        bool AdvanceProjectile(Projectile& projectile, float deltaTime);
-        void HitArea(const PowerDef& power, const AZ::Vector3& center);
 
-        AZStd::vector<Projectile> m_projectiles;
+        AZStd::vector<PowerProjectile> m_projectiles;
         AZStd::vector<Strike> m_strikes;
         AZ::TimeMs m_lastUpdateMs = AZ::Time::ZeroTimeMs;
         AZ::ScheduledEvent m_updateEvent{ [this]()

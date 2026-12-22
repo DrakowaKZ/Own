@@ -41,6 +41,9 @@ namespace MultiplayerSample
                 { AZ::Color(1.0f, 0.62f, 0.12f, 1.0f), AZ::Color(1.0f, 0.10f, 0.01f, 1.0f) }, // Fire
                 { AZ::Color(1.0f, 0.80f, 0.30f, 1.0f), AZ::Color(0.95f, 0.40f, 0.04f, 1.0f) }, // Guard
                 { AZ::Color(0.75f, 0.85f, 1.0f, 1.0f), AZ::Color(0.25f, 0.12f, 1.0f, 1.0f) }, // Lightning
+                { AZ::Color(0.80f, 0.95f, 1.0f, 1.0f), AZ::Color(0.10f, 0.35f, 1.0f, 1.0f) }, // Steel
+                { AZ::Color(1.0f, 0.60f, 0.95f, 1.0f), AZ::Color(0.65f, 0.05f, 0.80f, 1.0f) }, // Arcane
+                { AZ::Color(1.0f, 0.75f, 0.35f, 1.0f), AZ::Color(0.80f, 0.22f, 0.02f, 1.0f) }, // Earth
             } };
             return s_colors[static_cast<size_t>(element)];
         }
@@ -189,14 +192,13 @@ namespace MultiplayerSample
         m_dashSecondsLeft = 0.0f;
     }
 
-    void PowerEffects::PlayCast(PowerId powerId, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target)
+    void PowerEffects::PlayCast(const PowerDef& power, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target)
     {
         if (m_meshes == nullptr)
         {
             return;
         }
 
-        const PowerDef& power = GetPowerDef(powerId);
         const AZ::Vector3 direction = (target - origin).GetNormalizedSafe();
         switch (power.m_kind)
         {
@@ -209,7 +211,7 @@ namespace MultiplayerSample
 
         case PowerKind::Projectile:
         {
-            Projectile projectile{ powerId, castId, origin, direction, GetDistanceToWorld(origin, direction, power.m_range) };
+            Projectile projectile{ &power, castId, origin, direction, GetDistanceToWorld(origin, direction, power.m_range) };
             if (m_lightProcessor)
             {
                 projectile.m_light = m_lightProcessor->AcquireLight();
@@ -230,13 +232,20 @@ namespace MultiplayerSample
             break;
 
         case PowerKind::AreaStrike:
-            m_strikes.push_back({ powerId, target, power.m_delay, 0.35f });
+            m_strikes.push_back({ power.m_id, target, power.m_delay, 0.35f });
             SpawnBurst(power.m_element, origin, 0.6f, 8);
+            break;
+
+        case PowerKind::Slash:
+            break; // The trail of the weapon is the effect
+
+        case PowerKind::Slam:
+            Explode(power, target);
             break;
         }
     }
 
-    void PowerEffects::PlayImpact(PowerId powerId, uint16_t castId, const AZ::Vector3& position)
+    void PowerEffects::PlayImpact(const PowerDef& power, uint16_t castId, const AZ::Vector3& position)
     {
         if (m_meshes == nullptr)
         {
@@ -246,17 +255,67 @@ namespace MultiplayerSample
         // When the projectile is gone, it already exploded here against the world
         for (size_t i = 0; i < m_projectiles.size(); ++i)
         {
-            if (m_projectiles[i].m_castId == castId && m_projectiles[i].m_power == powerId)
+            if (m_projectiles[i].m_castId == castId && m_projectiles[i].m_power == &power)
             {
                 if (m_projectiles[i].m_light.IsValid())
                 {
                     m_lightProcessor->ReleaseLight(m_projectiles[i].m_light);
                 }
                 m_projectiles.erase(m_projectiles.begin() + i);
-                Explode(GetPowerDef(powerId), position);
+                Explode(power, position);
                 return;
             }
         }
+    }
+
+    void PowerEffects::PlayHit(PowerElement element, const AZ::Vector3& position)
+    {
+        if (m_meshes != nullptr)
+        {
+            SpawnBurst(element, position, 0.55f, 14);
+            SpawnFlash(element, position, 50.0f, 0.15f, 4.0f);
+        }
+    }
+
+    void PowerEffects::PlaySwing(PowerElement element, const AZ::Vector3& fromInner, const AZ::Vector3& fromOuter, const AZ::Vector3& toInner, const AZ::Vector3& toOuter)
+    {
+        const AZ::Vector3 inner = (fromInner + toInner) * 0.5f;
+        const AZ::Vector3 outer = (fromOuter + toOuter) * 0.5f;
+        const AZ::Vector3 along = (outer - inner).GetNormalizedSafe();
+        AZ::Vector3 swept = toOuter - fromOuter;
+        swept -= along * swept.Dot(along);
+        const float width = swept.GetLength();
+        if (m_meshes == nullptr || along.IsZero() || width < 0.005f)
+        {
+            return;
+        }
+
+        const AZ::Vector3 side = swept / width;
+        const AZ::Quaternion rotation = AZ::Quaternion::CreateFromBasis(along, side, along.Cross(side));
+        const float length = (outer - inner).GetLength();
+
+        // A wide dark sheet with a bright rim at the tip of the weapon
+        Particle sheet;
+        sheet.m_shape = Shape::Box;
+        sheet.m_element = element;
+        sheet.m_tone = Tone::Edge;
+        sheet.m_position = inner + along * length * 0.6f;
+        sheet.m_rotation = rotation;
+        sheet.m_startSize = AZ::Vector3(length * 0.7f, width * 1.05f, 0.006f);
+        sheet.m_endSize = AZ::Vector3(0.0f, width * 1.05f, 0.006f);
+        sheet.m_life = 0.14f;
+        SpawnParticle(AZStd::move(sheet));
+
+        Particle rim;
+        rim.m_shape = Shape::Box;
+        rim.m_element = element;
+        rim.m_tone = Tone::Core;
+        rim.m_position = outer;
+        rim.m_rotation = rotation;
+        rim.m_startSize = AZ::Vector3(AZStd::min(0.12f, length * 0.3f), width * 1.15f, 0.014f);
+        rim.m_endSize = AZ::Vector3(0.0f, width * 1.15f, 0.0f);
+        rim.m_life = 0.2f;
+        SpawnParticle(AZStd::move(rim));
     }
 
     void PowerEffects::SetShielded(bool shielded)
@@ -350,7 +409,7 @@ namespace MultiplayerSample
         for (size_t i = 0; i < m_projectiles.size();)
         {
             Projectile& projectile = m_projectiles[i];
-            const PowerDef& power = GetPowerDef(projectile.m_power);
+            const PowerDef& power = *projectile.m_power;
             const float step = AZStd::min(power.m_speed * deltaTime, projectile.m_distanceLeft);
             projectile.m_position += projectile.m_direction * step;
             projectile.m_distanceLeft -= step;

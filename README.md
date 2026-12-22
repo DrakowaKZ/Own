@@ -16,3 +16,14 @@
 | C | Удар молнии по области | 45 | 5 с |
 
 Энергии 100, она восстанавливается по 14 в секунду. Все числа — в таблице [`PowerTypes.cpp`](game/Gem/Code/Source/Powers/PowerTypes.cpp). Новая сила — это значение в `PowerId`, строка в таблице и клавиша в [`player.inputbindings`](game/InputBindings/player.inputbindings); новый вид поведения потребует ещё и кода в `PlayerPowersComponent.cpp`.
+
+## Оружие
+
+| Клавиша | Оружие | Левая кнопка мыши, серия из трёх ударов |
+| --- | --- | --- |
+| 1 | Меч | два быстрых удара и выпад сверху |
+| 2 | Посох | два магических снаряда и один большой |
+| 3 | Молот | два широких замаха и удар в землю с волной |
+| 4 | Пистолет | оружие из примера |
+
+Числа — в [`ArsenalTypes.cpp`](game/Gem/Code/Source/Arsenal/ArsenalTypes.cpp), движения рук — в [`WeaponPose.cpp`](game/Gem/Code/Source/Arsenal/WeaponPose.cpp). Модели создаёт [`make_weapons.py`](tools/make_weapons.py): `python tools/make_weapons.py game/Weapons`. Меню открывают Esc и F10, клавиша 1 теперь занята мечом.

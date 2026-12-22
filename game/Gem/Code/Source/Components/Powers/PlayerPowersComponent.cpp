@@ -7,51 +7,17 @@
 
 #include <Source/Components/Powers/PlayerPowersComponent.h>
 
-#include <Source/Components/NetworkHealthComponent.h>
 #include <Source/Components/NetworkMatchComponent.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
 #include <Multiplayer/Components/NetBindComponent.h>
-#include <Multiplayer/Components/NetworkRigidBodyComponent.h>
 #include <Multiplayer/Components/NetworkTransformComponent.h>
-#include <AzCore/Component/ComponentApplicationBus.h>
 #include <AzCore/Component/TransformBus.h>
 #include <AzCore/Serialization/SerializeContext.h>
 #include <AzCore/Time/ITime.h>
-#include <AzCore/std/containers/unordered_set.h>
-#include <AzFramework/Physics/PhysicsScene.h>
-#include <AzFramework/Physics/Common/PhysicsSceneQueries.h>
-#include <AzFramework/Physics/Common/PhysicsSimulatedBody.h>
 
 namespace MultiplayerSample
 {
-    AZ_CVAR(float, sv_PowersRigidBodyImpulse, 60.0f, nullptr, AZ::ConsoleFunctorFlags::Null, "Impulse given to physics objects per meter per second of a power's knockback");
-
-    namespace
-    {
-        AzPhysics::SceneQueryHits QueryPhysics(const AzPhysics::SceneQueryRequest& request)
-        {
-            if (auto* sceneInterface = AZ::Interface<AzPhysics::SceneInterface>::Get())
-            {
-                const AzPhysics::SceneHandle sceneHandle = sceneInterface->GetSceneHandle(AzPhysics::DefaultPhysicsSceneName);
-                if (sceneHandle != AzPhysics::InvalidSceneHandle)
-                {
-                    return sceneInterface->QueryScene(sceneHandle, &request);
-                }
-            }
-            return {};
-        }
-
-        AzPhysics::SceneQuery::FilterCallback IgnoreEntity(AZ::EntityId ignoredId)
-        {
-            return [ignoredId](const AzPhysics::SimulatedBody* body, [[maybe_unused]] const Physics::Shape* shape)
-            {
-                return body->GetEntityId() == ignoredId ? AzPhysics::SceneQuery::QueryHitType::None
-                                                        : AzPhysics::SceneQuery::QueryHitType::Block;
-            };
-        }
-    }
-
     void PlayerPowersComponent::Reflect(AZ::ReflectContext* context)
     {
         if (auto* serializeContext = azrtti_cast<AZ::SerializeContext*>(context))
@@ -91,7 +57,7 @@ namespace MultiplayerSample
 #if AZ_TRAIT_CLIENT
     void PlayerPowersComponent::PlayCast(PowerId power, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target)
     {
-        m_effects.PlayCast(power, castId, origin, target);
+        m_effects.PlayCast(GetPowerDef(power), castId, origin, target);
     }
 
     void PlayerPowersComponent::HandleRPC_PowerCast([[maybe_unused]] AzNetworking::IConnection* invokingConnection,
@@ -109,7 +75,7 @@ namespace MultiplayerSample
     {
         if (power < PowerCount)
         {
-            m_effects.PlayImpact(static_cast<PowerId>(power), castId, position);
+            m_effects.PlayImpact(GetPowerDef(static_cast<PowerId>(power)), castId, position);
         }
     }
 
@@ -252,8 +218,12 @@ namespace MultiplayerSample
             break;
         case PowerKind::Projectile:
         case PowerKind::AreaStrike:
-            target = FindAimPoint(power, origin);
+            target = FindAimPoint(GetEntityId(),
+                GetNetworkSimplePlayerCameraComponentController()->GetCameraTransform(/*collisionEnabled=*/false), power, origin);
             break;
+        case PowerKind::Slash:
+        case PowerKind::Slam:
+            break; // Only weapons do these
         }
 
 #if AZ_TRAIT_CLIENT
@@ -271,7 +241,7 @@ namespace MultiplayerSample
 
             if (power.m_kind == PowerKind::Projectile)
             {
-                m_projectiles.push_back({ power.m_id, castId, origin, (target - origin).GetNormalized(), power.m_range });
+                m_projectiles.push_back({ &power, castId, origin, (target - origin).GetNormalized(), power.m_range });
             }
             else if (power.m_kind == PowerKind::AreaStrike)
             {
@@ -293,48 +263,6 @@ namespace MultiplayerSample
         return GetEntity()->GetTransform()->GetWorldTranslation() + heading.TransformVector(AZ::Vector3(0.0f, 0.4f, 1.3f));
     }
 
-    AZ::Vector3 PlayerPowersComponentController::FindAimPoint(const PowerDef& power, const AZ::Vector3& origin)
-    {
-        const AZ::Transform camera = GetNetworkSimplePlayerCameraComponentController()->GetCameraTransform(/*collisionEnabled=*/false);
-        const AZ::Vector3 aimDirection = camera.GetBasisY().GetNormalized();
-
-        // Start next to the caster, so that nothing between the camera and the caster gets targeted
-        const float distanceToCaster = AZStd::max(0.0f, (origin - camera.GetTranslation()).Dot(aimDirection));
-
-        AzPhysics::RayCastRequest request;
-        request.m_start = camera.GetTranslation() + aimDirection * distanceToCaster;
-        request.m_direction = aimDirection;
-        request.m_distance = power.m_range;
-        request.m_queryType = AzPhysics::SceneQuery::QueryType::StaticAndDynamic;
-        request.m_filterCallback = IgnoreEntity(GetEntityId());
-
-        AZ::Vector3 target = request.m_start + aimDirection * power.m_range;
-        if (const AzPhysics::SceneQueryHits result = QueryPhysics(request); result && result.m_hits[0].IsValid())
-        {
-            target = result.m_hits[0].m_position;
-        }
-
-        if (power.m_kind == PowerKind::AreaStrike)
-        {
-            // Area powers hit the ground below the aimed point
-            AzPhysics::RayCastRequest groundRequest;
-            groundRequest.m_start = target - aimDirection * 0.3f + AZ::Vector3::CreateAxisZ(0.5f);
-            groundRequest.m_direction = AZ::Vector3::CreateAxisZ(-1.0f);
-            groundRequest.m_distance = 60.0f;
-            groundRequest.m_queryType = AzPhysics::SceneQuery::QueryType::Static;
-            if (const AzPhysics::SceneQueryHits ground = QueryPhysics(groundRequest); ground && ground.m_hits[0].IsValid())
-            {
-                target = ground.m_hits[0].m_position;
-            }
-        }
-        else if ((target - origin).Dot(aimDirection) < 0.5f)
-        {
-            // The aimed point is beside or behind the hand, so just shoot straight ahead
-            target = origin + aimDirection * power.m_range;
-        }
-        return target;
-    }
-
 #if AZ_TRAIT_SERVER
     void PlayerPowersComponentController::UpdateServerPowers()
     {
@@ -344,14 +272,15 @@ namespace MultiplayerSample
 
         for (size_t i = 0; i < m_projectiles.size();)
         {
-            if (AdvanceProjectile(m_projectiles[i], deltaTime))
+            if (AdvanceProjectile(GetEntityId(), m_projectiles[i], deltaTime))
             {
                 ++i;
+                continue;
             }
-            else
-            {
-                m_projectiles.erase(m_projectiles.begin() + i);
-            }
+            const PowerProjectile projectile = m_projectiles[i];
+            m_projectiles.erase(m_projectiles.begin() + i);
+            RPC_PowerImpact(static_cast<uint8_t>(projectile.m_power->m_id), projectile.m_castId, projectile.m_position);
+            HitArea(GetEntityId(), *projectile.m_power, projectile.m_position);
         }
 
         for (size_t i = 0; i < m_strikes.size();)
@@ -364,91 +293,12 @@ namespace MultiplayerSample
             }
             const Strike strike = m_strikes[i];
             m_strikes.erase(m_strikes.begin() + i);
-            HitArea(GetPowerDef(strike.m_power), strike.m_position);
+            HitArea(GetEntityId(), GetPowerDef(strike.m_power), strike.m_position);
         }
 
         if (m_projectiles.empty() && m_strikes.empty())
         {
             m_updateEvent.RemoveFromQueue();
-        }
-    }
-
-    bool PlayerPowersComponentController::AdvanceProjectile(Projectile& projectile, float deltaTime)
-    {
-        const PowerDef& power = GetPowerDef(projectile.m_power);
-        const float distance = AZStd::min(power.m_speed * deltaTime, projectile.m_distanceLeft);
-        if (distance <= 0.0f)
-        {
-            return projectile.m_distanceLeft > 0.0f;
-        }
-
-        const AzPhysics::ShapeCastRequest request = AzPhysics::ShapeCastRequestHelpers::CreateSphereCastRequest(
-            power.m_size, AZ::Transform::CreateTranslation(projectile.m_position), projectile.m_direction, distance,
-            AzPhysics::SceneQuery::QueryType::StaticAndDynamic, AzPhysics::CollisionGroup::All, IgnoreEntity(GetEntityId()));
-        const AzPhysics::SceneQueryHits result = QueryPhysics(request);
-        const bool hit = result && result.m_hits[0].IsValid();
-
-        const float travelled = hit ? AZStd::clamp(result.m_hits[0].m_distance, 0.0f, distance) : distance;
-        projectile.m_position += projectile.m_direction * travelled;
-        projectile.m_distanceLeft -= travelled;
-
-        if (!hit && projectile.m_distanceLeft > 0.0f)
-        {
-            return true;
-        }
-
-        RPC_PowerImpact(static_cast<uint8_t>(projectile.m_power), projectile.m_castId, projectile.m_position);
-        HitArea(power, projectile.m_position);
-        return false;
-    }
-
-    void PlayerPowersComponentController::HitArea(const PowerDef& power, const AZ::Vector3& center)
-    {
-        const AzPhysics::OverlapRequest request =
-            AzPhysics::OverlapRequestHelpers::CreateSphereOverlapRequest(power.m_radius, AZ::Transform::CreateTranslation(center));
-        const AzPhysics::SceneQueryHits result = QueryPhysics(request);
-
-        // One entity can have several colliders, but gets hit once. The caster never hits themselves.
-        AZStd::unordered_set<AZ::EntityId> hitEntities{ GetEntityId() };
-        for (const AzPhysics::SceneQueryHit& hit : result.m_hits)
-        {
-            if (!hit.m_entityId.IsValid() || !hitEntities.insert(hit.m_entityId).second)
-            {
-                continue;
-            }
-
-            AZ::Entity* entity = nullptr;
-            AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, hit.m_entityId);
-            if (entity == nullptr || entity->GetTransform() == nullptr)
-            {
-                continue;
-            }
-
-            const AZ::Vector3 offset = entity->GetTransform()->GetWorldTranslation() - center;
-            const float strength = 1.0f - 0.5f * AZStd::min(offset.GetLength() / power.m_radius, 1.0f);
-            AZ::Vector3 pushDirection = AZ::Vector3(offset.GetX(), offset.GetY(), 0.0f).GetNormalizedSafe();
-            pushDirection = (pushDirection + AZ::Vector3::CreateAxisZ(0.6f)).GetNormalized();
-            const AZ::Vector3 pushVelocity = pushDirection * power.m_knockback * strength;
-
-            if (auto* health = entity->FindComponent<NetworkHealthComponent>())
-            {
-                health->SendHealthDelta(-power.m_damage * strength);
-            }
-
-            if (auto* rigidBody = entity->FindComponent<Multiplayer::NetworkRigidBodyComponent>())
-            {
-                rigidBody->SendApplyImpulse(pushVelocity * sv_PowersRigidBodyImpulse, entity->GetTransform()->GetWorldTranslation());
-            }
-
-            const auto* targetPowers = entity->FindComponent<PlayerPowersComponent>();
-            const bool shielded = targetPowers && targetPowers->IsShielded();
-            if (auto* movement = entity->FindComponent<NetworkPlayerMovementComponent>(); movement && !shielded)
-            {
-                if (auto* controller = static_cast<NetworkPlayerMovementComponentController*>(movement->GetController()))
-                {
-                    controller->HandleApplyImpulse(nullptr, pushVelocity, /*external=*/true);
-                }
-            }
         }
     }
 #endif

@@ -75,8 +75,14 @@ set(FILES
     Source/Components/Multiplayer/EnergyCannonComponent.cpp
     Source/Components/Multiplayer/EnergyCannonComponent.h
 
+    Source/Arsenal/ArsenalTypes.cpp
+    Source/Arsenal/ArsenalTypes.h
+    Source/Components/Arsenal/PlayerArsenalComponent.cpp
+    Source/Components/Arsenal/PlayerArsenalComponent.h
     Source/Components/Powers/PlayerPowersComponent.cpp
     Source/Components/Powers/PlayerPowersComponent.h
+    Source/Powers/PowerHits.cpp
+    Source/Powers/PowerHits.h
     Source/Powers/PowerTypes.cpp
     Source/Powers/PowerTypes.h
 

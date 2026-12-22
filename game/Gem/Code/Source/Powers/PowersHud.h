@@ -7,10 +7,7 @@
 
 #pragma once
 
-#include <Source/Powers/PowerTypes.h>
-#include <AzCore/Component/EntityId.h>
-#include <AzCore/Math/Color.h>
-#include <AzCore/std/string/string.h>
+#include <Source/Powers/HudCanvas.h>
 
 namespace MultiplayerSample
 {
@@ -30,10 +27,7 @@ namespace MultiplayerSample
             AZ::EntityId m_key;
         };
 
-        AZ::EntityId AddImage(const char* name, float left, float top, float right, float bottom, const AZ::Color& color);
-        AZ::EntityId AddText(const char* name, float left, float top, float right, float bottom, const AZStd::string& text, float size);
-
-        AZ::EntityId m_canvas;
+        HudCanvas m_canvas;
         AZ::EntityId m_energyFill;
         AZStd::array<Slot, PowerCount> m_slots;
     };

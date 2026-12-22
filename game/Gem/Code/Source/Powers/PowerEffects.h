@@ -27,8 +27,13 @@ namespace MultiplayerSample
         void Activate(AZ::EntityId casterId);
         void Deactivate();
 
-        void PlayCast(PowerId power, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target);
-        void PlayImpact(PowerId power, uint16_t castId, const AZ::Vector3& position);
+        //! The effects keep a reference to the power, so it has to live forever, like the ones in the tables do.
+        void PlayCast(const PowerDef& power, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target);
+        void PlayImpact(const PowerDef& power, uint16_t castId, const AZ::Vector3& position);
+        //! Sparks where a weapon hit something.
+        void PlayHit(PowerElement element, const AZ::Vector3& position);
+        //! One piece of the trail behind a swinging weapon, between two places of its inner and its outer end.
+        void PlaySwing(PowerElement element, const AZ::Vector3& fromInner, const AZ::Vector3& fromOuter, const AZ::Vector3& toInner, const AZ::Vector3& toOuter);
         void SetShielded(bool shielded);
         void Tick(float deltaTime);
 
@@ -90,7 +95,7 @@ namespace MultiplayerSample
 
         struct Projectile
         {
-            PowerId m_power;
+            const PowerDef* m_power;
             uint16_t m_castId;
             AZ::Vector3 m_position;
             AZ::Vector3 m_direction;

@@ -625,6 +625,13 @@
                         "$type": "MultiplayerSample::PlayerPowersComponent"
                     }
                 },
+                "Component_[6402918357746120583]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6402918357746120583,
+                    "m_template": {
+                        "$type": "MultiplayerSample::PlayerArsenalComponent"
+                    }
+                },
                 "Component_[8136603864068018120]": {
                     "$type": "GenericComponentWrapper",
                     "Id": 8136603864068018120,

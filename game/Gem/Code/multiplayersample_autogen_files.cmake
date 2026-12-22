@@ -40,6 +40,7 @@ set(FILES
     Source/AutoGen/PlayerArmorComponent.AutoComponent.xml
     Source/AutoGen/PlayerCoinCollectorComponent.AutoComponent.xml
     Source/AutoGen/PlayerIdentityComponent.AutoComponent.xml
+    Source/AutoGen/PlayerArsenalComponent.AutoComponent.xml
     Source/AutoGen/PlayerPowersComponent.AutoComponent.xml
     Source/AutoGen/RpcTesterComponent.AutoComponent.xml
 )

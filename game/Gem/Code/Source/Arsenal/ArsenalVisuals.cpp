@@ -1,0 +1,416 @@
+/*
+ * Copyright (c) Contributors to the Open 3D Engine Project. For complete copyright and license terms please see the LICENSE at the root of this distribution.
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ *
+ */
+
+#include <Source/Arsenal/ArsenalVisuals.h>
+
+#include <Atom/RPI.Public/Scene.h>
+#include <Atom/RPI.Reflect/Asset/AssetUtils.h>
+#include <Atom/RPI.Reflect/Material/MaterialAsset.h>
+#include <AzCore/std/string/string.h>
+#include <EMotionFX/Source/Actor.h>
+#include <EMotionFX/Source/ActorInstance.h>
+#include <EMotionFX/Source/Node.h>
+#include <EMotionFX/Source/Pose.h>
+#include <EMotionFX/Source/Skeleton.h>
+#include <EMotionFX/Source/TransformData.h>
+#include <Integration/ActorComponentBus.h>
+
+namespace MultiplayerSample
+{
+    AZ_CVAR(float, cl_WeaponsGlow, 4.0f, nullptr, AZ::ConsoleFunctorFlags::DontReplicate, "Brightness of the glowing parts of weapons in EV100. Applies to players that spawn after the change");
+
+    namespace
+    {
+        constexpr const char* WeaponSolidMaterialPath = "materials/weapons/weapon.azmaterial";
+        constexpr const char* WeaponGlowMaterialPath = "materials/powers/power_glow.azmaterial";
+
+        //! Looks of the named materials in the models, see tools/make_weapons.py
+        struct MaterialLook
+        {
+            const char* m_name;
+            AZ::Color m_color;
+            float m_metallic;
+            float m_roughness;
+        };
+
+        const MaterialLook* FindLook(AZStd::string_view slotName)
+        {
+            // DarkSteel has to come before Steel, because names are only searched for
+            static const MaterialLook s_looks[] = {
+                { "DarkSteel", AZ::Color(0.10f, 0.11f, 0.15f, 1.0f), 1.0f, 0.42f },
+                { "Steel", AZ::Color(0.72f, 0.76f, 0.82f, 1.0f), 1.0f, 0.25f },
+                { "Gold", AZ::Color(0.95f, 0.66f, 0.22f, 1.0f), 1.0f, 0.30f },
+                { "Wrap", AZ::Color(0.05f, 0.06f, 0.10f, 1.0f), 0.0f, 0.85f },
+                { "Cloth", AZ::Color(0.55f, 0.03f, 0.05f, 1.0f), 0.0f, 0.90f },
+                { "Wood", AZ::Color(0.16f, 0.05f, 0.04f, 1.0f), 0.0f, 0.45f },
+            };
+            for (const MaterialLook& look : s_looks)
+            {
+                if (slotName.contains(look.m_name))
+                {
+                    return &look;
+                }
+            }
+            return nullptr;
+        }
+
+        AZ::Color GetGlowColor(PowerElement element)
+        {
+            switch (element)
+            {
+            case PowerElement::Arcane:
+                return AZ::Color(1.0f, 0.35f, 0.90f, 1.0f);
+            case PowerElement::Earth:
+                return AZ::Color(1.0f, 0.45f, 0.08f, 1.0f);
+            default:
+                return AZ::Color(0.35f, 0.70f, 1.0f, 1.0f);
+            }
+        }
+
+        AZ::Data::Asset<AZ::RPI::MaterialAsset> LoadMaterial(const char* path)
+        {
+            return AZ::RPI::AssetUtils::LoadAssetByProductPath<AZ::RPI::MaterialAsset>(path, AZ::RPI::AssetUtils::TraceLevel::Error);
+        }
+
+        //! The Mixamo skeleton of a player
+        class ActorSkeleton final
+            : public IPoseSkeleton
+        {
+        public:
+            explicit ActorSkeleton(EMotionFX::ActorInstance& actorInstance)
+                : m_pose(*actorInstance.GetTransformData()->GetCurrentPose())
+            {
+                static constexpr const char* JointNames[PoseJointCount] = {
+                    "mixamorig:Spine1", "mixamorig:Neck",
+                    "mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand",
+                    "mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand",
+                };
+                static constexpr const char* FingerNames[FingerCount] = { "Index", "Middle", "Ring", "Pinky" };
+
+                const EMotionFX::Skeleton* skeleton = actorInstance.GetActor()->GetSkeleton();
+                m_isComplete = true;
+                for (size_t i = 0; i < PoseJointCount; ++i)
+                {
+                    m_isComplete &= skeleton->FindNodeAndIndexByName(JointNames[i], m_joints[i]) != nullptr;
+                }
+                m_hasFingers = true;
+                for (size_t hand = 0; hand < 2; ++hand)
+                {
+                    for (size_t finger = 0; finger < FingerCount; ++finger)
+                    {
+                        for (size_t joint = 0; joint < FingerJointCount; ++joint)
+                        {
+                            const AZStd::string name = AZStd::string::format(
+                                "mixamorig:%sHand%s%zu", hand == 0 ? "Left" : "Right", FingerNames[finger], joint + 1);
+                            m_hasFingers &= skeleton->FindNodeAndIndexByName(name, m_fingers[hand][finger][joint]) != nullptr;
+                        }
+                    }
+                }
+            }
+
+            bool IsComplete() const
+            {
+                return m_isComplete;
+            }
+
+            AZ::Vector3 GetPosition(PoseJoint joint) const override
+            {
+                return m_pose.GetModelSpaceTransform(m_joints[static_cast<size_t>(joint)]).m_position;
+            }
+
+            AZ::Vector3 GetFingerPosition(bool left, size_t finger, size_t joint) const override
+            {
+                if (!m_hasFingers)
+                {
+                    return GetPosition(left ? PoseJoint::LeftHand : PoseJoint::RightHand);
+                }
+                return m_pose.GetModelSpaceTransform(m_fingers[left ? 0 : 1][finger][joint]).m_position;
+            }
+
+            void Rotate(PoseJoint joint, const AZ::Quaternion& rotation) override
+            {
+                RotateNode(m_joints[static_cast<size_t>(joint)], rotation);
+            }
+
+            void RotateFinger(bool left, size_t finger, size_t joint, const AZ::Quaternion& rotation) override
+            {
+                if (m_hasFingers)
+                {
+                    RotateNode(m_fingers[left ? 0 : 1][finger][joint], rotation);
+                }
+            }
+
+        private:
+            void RotateNode(size_t node, const AZ::Quaternion& rotation)
+            {
+                EMotionFX::Transform transform = m_pose.GetModelSpaceTransform(node);
+                transform.m_rotation = (rotation * transform.m_rotation).GetNormalized();
+                m_pose.SetModelSpaceTransform(node, transform);
+            }
+
+            EMotionFX::Pose& m_pose;
+            size_t m_joints[PoseJointCount];
+            size_t m_fingers[2][FingerCount][FingerJointCount];
+            bool m_isComplete = false;
+            bool m_hasFingers = false;
+        };
+    }
+
+    void ArsenalVisuals::Activate(AZ::EntityId playerId)
+    {
+        m_playerId = playerId;
+        m_weapon = WeaponId::Pistol;
+        m_equipAmount = 0.0f;
+        m_isAttacking = false;
+        m_effects.Activate(playerId);
+
+        m_meshes = AZ::RPI::Scene::GetFeatureProcessorForEntity<AZ::Render::MeshFeatureProcessorInterface>(playerId);
+        if (m_meshes != nullptr) // Nothing gets rendered on a headless server
+        {
+            LoadModels();
+        }
+    }
+
+    void ArsenalVisuals::Deactivate()
+    {
+        if (m_meshes != nullptr)
+        {
+            for (Model& model : m_models)
+            {
+                if (model.m_mesh.IsValid())
+                {
+                    m_meshes->ReleaseMesh(model.m_mesh);
+                }
+            }
+        }
+        m_meshes = nullptr;
+        m_effects.Deactivate();
+    }
+
+    void ArsenalVisuals::LoadModels()
+    {
+        const auto solidAsset = LoadMaterial(WeaponSolidMaterialPath);
+        const auto glowAsset = LoadMaterial(WeaponGlowMaterialPath);
+        for (const WeaponDef& weapon : GetWeaponDefs())
+        {
+            if (weapon.m_modelPath == nullptr)
+            {
+                continue;
+            }
+
+            // Older engine versions leave the source extension out of the product name
+            AZ::Data::Asset<AZ::RPI::ModelAsset> asset;
+            for (const char* extension : { ".glb.azmodel", ".azmodel" })
+            {
+                if (!asset.IsReady())
+                {
+                    asset = AZ::RPI::AssetUtils::LoadAssetByProductPath<AZ::RPI::ModelAsset>(
+                        (AZStd::string(weapon.m_modelPath) + extension).c_str(), AZ::RPI::AssetUtils::TraceLevel::None);
+                }
+            }
+            if (!asset.IsReady())
+            {
+                AZ_Error("Arsenal", false, "Could not load the weapon model %s", weapon.m_modelPath);
+                continue;
+            }
+
+            AZ::Render::CustomMaterialMap materials;
+            for (const auto& [slotId, slot] : asset->GetMaterialSlots())
+            {
+                const MaterialLook* look = FindLook(slot.m_displayName.GetStringView());
+                const auto& materialAsset = look != nullptr ? solidAsset : glowAsset;
+                AZ::Data::Instance<AZ::RPI::Material> material =
+                    materialAsset.IsReady() ? AZ::RPI::Material::Create(materialAsset) : AZ::Data::Instance<AZ::RPI::Material>();
+                if (!material)
+                {
+                    continue; // The model has a plain material of its own
+                }
+
+                const AZ::Color color = look != nullptr ? look->m_color : GetGlowColor(weapon.m_element);
+                material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("baseColor.color")), color);
+                if (look != nullptr)
+                {
+                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("metallic.factor")), look->m_metallic);
+                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("roughness.factor")), look->m_roughness);
+                }
+                else
+                {
+                    const float glow = cl_WeaponsGlow;
+                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("emissive.color")), color);
+                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("emissive.intensity")), glow);
+                }
+                material->Compile();
+                materials[AZ::Render::CustomMaterialId(AZ::Render::DefaultCustomMaterialLodIndex, slotId)] = { material, {} };
+            }
+
+            Model& model = m_models[static_cast<size_t>(weapon.m_id)];
+            AZ::Render::MeshHandleDescriptor descriptor(asset, materials);
+            descriptor.m_isRayTracingEnabled = false;
+            model.m_mesh = m_meshes->AcquireMesh(descriptor);
+            m_meshes->SetVisible(model.m_mesh, false);
+
+            // The files have Y up. Depending on its settings, the asset pipeline turns that to Z or leaves it.
+            const AZ::Vector3 size = asset->GetAabb().GetExtents();
+            model.m_rotation = size.GetY() > size.GetZ() ? AZ::Quaternion::CreateRotationX(AZ::Constants::HalfPi) : AZ::Quaternion::CreateIdentity();
+        }
+    }
+
+    PowerEffects& ArsenalVisuals::GetEffects()
+    {
+        return m_effects;
+    }
+
+    void ArsenalVisuals::StartAttack(WeaponId weapon, uint32_t step)
+    {
+        ShowWeapon(weapon);
+        m_isAttacking = true;
+        m_attackStep = step;
+        m_attackSeconds = 0.0f;
+        m_attackStart = m_lastPose;
+        m_equipAmount = 1.0f;
+    }
+
+    void ArsenalVisuals::ShowWeapon(WeaponId weapon)
+    {
+        if (weapon == m_weapon || m_meshes == nullptr)
+        {
+            return;
+        }
+
+        for (const WeaponId id : { m_weapon, weapon })
+        {
+            const MeshHandle& mesh = m_models[static_cast<size_t>(id)].m_mesh;
+            if (mesh.IsValid())
+            {
+                m_meshes->SetVisible(mesh, id == weapon);
+            }
+        }
+        m_weapon = weapon;
+        m_isAttacking = false;
+        m_equipAmount = 0.0f;
+        m_lastPose = GetCarryPose(weapon, m_runAmount);
+    }
+
+    void ArsenalVisuals::Update(WeaponId weapon, float runAmount, bool isDying, float deltaTime)
+    {
+        if (m_meshes == nullptr)
+        {
+            return;
+        }
+
+        m_effects.Tick(deltaTime);
+        m_runAmount += (AZ::GetClamp(runAmount, 0.0f, 1.0f) - m_runAmount) * AZ::GetClamp(deltaTime * 10.0f, 0.0f, 1.0f);
+        ShowWeapon(weapon);
+        if (m_weapon == WeaponId::Pistol)
+        {
+            return;
+        }
+
+        EMotionFX::ActorInstance* actorInstance = nullptr;
+        EMotionFX::Integration::ActorComponentRequestBus::EventResult(
+            actorInstance, m_playerId, &EMotionFX::Integration::ActorComponentRequestBus::Events::GetActorInstance);
+        if (actorInstance == nullptr)
+        {
+            return;
+        }
+        ActorSkeleton skeleton(*actorInstance);
+        if (!skeleton.IsComplete())
+        {
+            AZ_WarningOnce("Arsenal", false, "The player's skeleton has no Mixamo joints, so it can't hold weapons");
+            return;
+        }
+
+        const float lastAttackSeconds = m_attackSeconds;
+        const WeaponPose carry = GetCarryPose(m_weapon, m_runAmount);
+        WeaponPose pose = carry;
+        // The end of the last key plus the way back, see GetAttackPose
+        constexpr float MaxPoseSeconds = 1.3f;
+        if (m_isAttacking)
+        {
+            m_attackSeconds += deltaTime;
+            const float hitSeconds = GetWeaponDef(m_weapon).m_attacks[m_attackStep].m_hitSeconds;
+            pose = GetAttackPose(m_weapon, m_attackStep, m_attackSeconds, m_attackSeconds < hitSeconds ? m_attackStart : carry);
+            m_isAttacking = m_attackSeconds < MaxPoseSeconds;
+        }
+        else
+        {
+            pose = WeaponPose::Blend(m_lastPose, carry, AZ::GetClamp(deltaTime * 12.0f, 0.0f, 1.0f));
+        }
+        m_lastPose = pose;
+
+        const AZ::Transform player = actorInstance->GetWorldSpaceTransform().ToAZTransform();
+        const Model& model = m_models[static_cast<size_t>(m_weapon)];
+        if (isDying)
+        {
+            // The falling body lets go of the weapon
+            if (model.m_mesh.IsValid())
+            {
+                m_meshes->SetVisible(model.m_mesh, false);
+            }
+            return;
+        }
+
+        const AZ::Vector3 grip = ApplyWeaponPose(skeleton, m_weapon, pose);
+        actorInstance->UpdateSkinningMatrices();
+
+        if (model.m_mesh.IsValid())
+        {
+            // A new weapon grows into the hand
+            m_equipAmount = AZStd::min(m_equipAmount + deltaTime * 6.0f, 1.0f);
+            const AZ::Vector3 scale(AZStd::max(m_equipAmount, 0.05f));
+            const AZ::Transform inHand = AZ::Transform::CreateFromQuaternionAndTranslation(pose.m_rotation * model.m_rotation, grip);
+            m_meshes->SetVisible(model.m_mesh, true);
+            m_meshes->SetTransform(model.m_mesh, player * inHand, scale);
+        }
+        if (m_isAttacking)
+        {
+            DrawSwing(player, grip, pose, carry, lastAttackSeconds);
+        }
+    }
+
+    void ArsenalVisuals::DrawSwing(
+        const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, const WeaponPose& carry, float fromSeconds)
+    {
+        const WeaponDef& weapon = GetWeaponDef(m_weapon);
+        const AttackDef& attack = weapon.m_attacks[m_attackStep];
+        if (attack.m_hit.m_kind == PowerKind::Projectile)
+        {
+            return;
+        }
+
+        const float swingStart = attack.m_hitSeconds - 0.07f;
+        const float swingEnd = attack.m_hitSeconds + 0.11f;
+        const float from = AZStd::max(fromSeconds, swingStart);
+        const float to = AZStd::min(m_attackSeconds, swingEnd);
+        if (to <= from)
+        {
+            return;
+        }
+
+        // A swing takes only a few frames, so draw it in smaller steps to get a round trail
+        const float innerLength = weapon.m_length * (m_weapon == WeaponId::Sword ? 0.25f : 0.60f);
+        const int steps = AZ::GetClamp(static_cast<int>((to - from) / 0.004f) + 1, 1, 12);
+        const AZ::Vector3 center = grip - pose.m_grip;
+        AZ::Vector3 lastInner;
+        AZ::Vector3 lastOuter;
+        for (int i = 0; i <= steps; ++i)
+        {
+            const float seconds = AZ::Lerp(from, to, static_cast<float>(i) / static_cast<float>(steps));
+            const WeaponPose stepPose =
+                GetAttackPose(m_weapon, m_attackStep, seconds, seconds < attack.m_hitSeconds ? m_attackStart : carry);
+            const AZ::Vector3 tip = stepPose.GetTipDirection();
+            const AZ::Vector3 inner = player.TransformPoint(center + stepPose.m_grip + tip * innerLength);
+            const AZ::Vector3 outer = player.TransformPoint(center + stepPose.m_grip + tip * weapon.m_length);
+            if (i > 0)
+            {
+                m_effects.PlaySwing(weapon.m_element, lastInner, lastOuter, inner, outer);
+            }
+            lastInner = inner;
+            lastOuter = outer;
+        }
+    }
+}

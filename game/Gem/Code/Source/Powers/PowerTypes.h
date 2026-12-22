@@ -32,7 +32,9 @@ namespace MultiplayerSample
         Dash,       //!< Moves the caster quickly: speed, duration
         Projectile, //!< Flies along the aim direction and explodes: speed, range, size, radius
         Shield,     //!< Blocks all damage to the caster: duration
-        AreaStrike  //!< Hits an aimed area after a short warning: range, delay, radius
+        AreaStrike, //!< Hits an aimed area after a short warning: range, delay, radius
+        Slash,      //!< Hits everything in front of the attacker: radius, halfAngle
+        Slam        //!< Hits the ground in front of the attacker: range, radius
     };
 
     //! What a power looks like.
@@ -42,17 +44,20 @@ namespace MultiplayerSample
         Fire,
         Guard,
         Lightning,
+        Steel,
+        Arcane,
+        Earth,
         Count
     };
 
     struct PowerDef
     {
-        PowerId m_id;
-        PowerKind m_kind;
-        PowerElement m_element;
-        const char* m_inputEvent;    //!< Event name in player.inputbindings
-        const char* m_keyLabel;      //!< Key shown on the HUD
-        const char* m_displayName;   //!< Name shown on the HUD
+        PowerId m_id = PowerId::Count; //!< Count for attacks with weapons
+        PowerKind m_kind = PowerKind::Slash;
+        PowerElement m_element = PowerElement::Wind;
+        const char* m_inputEvent = "";  //!< Event name in player.inputbindings
+        const char* m_keyLabel = "";    //!< Key shown on the HUD
+        const char* m_displayName = ""; //!< Name shown on the HUD
         float m_energyCost = 0.0f;
         float m_cooldown = 0.0f;     //!< Seconds
         float m_duration = 0.0f;     //!< Seconds
@@ -61,7 +66,8 @@ namespace MultiplayerSample
         float m_range = 0.0f;        //!< Meters
         float m_size = 0.0f;         //!< Projectile radius in meters
         float m_radius = 0.0f;       //!< Radius of the hit area in meters
-        float m_damage = 0.0f;       //!< Damage in the center, half of it at the edge
+        float m_halfAngle = 180.0f;  //!< Degrees to each side of the attacker's front that a slash reaches
+        float m_damage = 0.0f;       //!< Damage in the center, half of it at the edge. A slash does full damage everywhere
         float m_knockback = 0.0f;    //!< Speed given to hit players, meters per second
     };
 

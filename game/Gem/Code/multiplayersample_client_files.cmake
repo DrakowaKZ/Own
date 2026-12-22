@@ -23,6 +23,14 @@ set(FILES
     Source/Components/UI/UiStartMenuComponent.cpp
     Source/Components/UI/UiStartMenuComponent.h
 
+    Source/Arsenal/ArsenalHud.cpp
+    Source/Arsenal/ArsenalHud.h
+    Source/Arsenal/ArsenalVisuals.cpp
+    Source/Arsenal/ArsenalVisuals.h
+    Source/Arsenal/WeaponPose.cpp
+    Source/Arsenal/WeaponPose.h
+    Source/Powers/HudCanvas.cpp
+    Source/Powers/HudCanvas.h
     Source/Powers/PowerEffects.cpp
     Source/Powers/PowerEffects.h
     Source/Powers/PowersHud.cpp

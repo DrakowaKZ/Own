@@ -14,6 +14,7 @@
     <ComponentRelation Constraint="Required" HasController="true" Name="NetworkSimplePlayerCameraComponent" Namespace="MultiplayerSample" Include="Source/Components/NetworkSimplePlayerCameraComponent.h" />
     <ComponentRelation Constraint="Weak" HasController="true" Name="NetworkAiComponent" Namespace="MultiplayerSample" Include="Source/Components/NetworkAiComponent.h" />
     <ComponentRelation Constraint="Weak" HasController="true" Name="PlayerPowersComponent" Namespace="MultiplayerSample" Include="Source/Components/Powers/PlayerPowersComponent.h" />
+    <ComponentRelation Constraint="Weak" HasController="true" Name="PlayerArsenalComponent" Namespace="MultiplayerSample" Include="Source/Components/Arsenal/PlayerArsenalComponent.h" />
 
     <Include File="Source/MultiplayerSampleTypes.h"/>
 
