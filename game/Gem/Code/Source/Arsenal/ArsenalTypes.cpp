@@ -15,7 +15,7 @@ namespace MultiplayerSample
         constexpr const char* NameSword = "\xD0\x9C\xD0\xB5\xD1\x87";
         constexpr const char* NameStaff = "\xD0\x9F\xD0\xBE\xD1\x81\xD0\xBE\xD1\x85";
         constexpr const char* NameHammer = "\xD0\x9C\xD0\xBE\xD0\xBB\xD0\xBE\xD1\x82";
-        constexpr const char* NamePistol = "\xD0\x9F\xD0\xB8\xD1\x81\xD1\x82\xD0\xBE\xD0\xBB\xD0\xB5\xD1\x82";
+        constexpr const char* NameBow = "\xD0\x9B\xD1\x83\xD0\xBA";
 
         AttackDef MakeSlash(PowerElement element, float seconds, float hitSeconds, float lungeSpeed, float reach, float halfAngle, float damage, float knockback)
         {
@@ -45,6 +45,16 @@ namespace MultiplayerSample
             attack.m_hit.m_knockback = knockback;
             attack.m_seconds = seconds;
             attack.m_hitSeconds = hitSeconds;
+            return attack;
+        }
+
+        AttackDef MakeArrow(float seconds, float hitSeconds, float speed, float size, float radius, float damage, float knockback)
+        {
+            AttackDef attack = MakeShot(PowerElement::Wind, seconds, hitSeconds, speed, size, radius, damage, knockback);
+            attack.m_hit.m_range = 60.0f;
+            attack.m_hit.m_isArrow = true;
+            attack.m_shotDistance = 0.9f;
+            attack.m_shotHeight = 1.5f;
             return attack;
         }
 
@@ -83,7 +93,11 @@ namespace MultiplayerSample
                 MakeSlash(PowerElement::Earth, 0.66f, 0.37f, 3.5f, 2.8f, 95.0f, 26.0f, 7.0f),
                 MakeSlam(PowerElement::Earth, 1.05f, 0.50f, 5.0f, 1.5f, 4.2f, 45.0f, 11.0f),
             } } },
-            { WeaponId::Pistol, PowerElement::Wind, "weapon_pistol", "4", NamePistol, nullptr, 0.0f, 1.0f, {} },
+            { WeaponId::Bow, PowerElement::Wind, "weapon_bow", "4", NameBow, "weapons/bow", 0.70f, 0.55f, { {
+                MakeArrow(0.52f, 0.30f, 55.0f, 0.08f, 0.8f, 16.0f, 2.0f),
+                MakeArrow(0.52f, 0.30f, 55.0f, 0.08f, 0.8f, 16.0f, 2.0f),
+                MakeArrow(1.00f, 0.62f, 70.0f, 0.14f, 2.2f, 40.0f, 9.0f),
+            } } },
         } };
         return s_weapons;
     }

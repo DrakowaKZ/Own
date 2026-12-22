@@ -47,14 +47,25 @@ namespace MultiplayerSample
     //! Where a weapon is held. Relative to the middle between the shoulders, with the axes of the character.
     struct WeaponPose
     {
-        AZ::Vector3 m_grip = AZ::Vector3::CreateZero(); //!< Middle of the right fist
+        AZ::Vector3 m_grip = AZ::Vector3::CreateZero(); //!< Middle of the fist that holds the weapon, the left one for a bow
         AZ::Quaternion m_rotation = AZ::Quaternion::CreateIdentity(); //!< Turns Z to the tip and X to the edge of the weapon
         float m_twist = 0.0f; //!< Turn of the upper body to the left in radians
         float m_lean = 0.0f; //!< Lean of the upper body to the front in radians
 
+        float m_stringHold = 0.0f; //!< Bow: how far the right hand moved from its animation to the string, 0 to 1
+        float m_draw = 0.0f; //!< Bow: how far the string is drawn, 1 is all the way
+
         AZ::Vector3 GetTipDirection() const;
+        AZ::Vector3 GetEdgeDirection() const;
+        //! Bow: where the arrow sits on the string, relative to the grip.
+        AZ::Vector3 GetNock() const;
+        //! Points the weapon up or down around the middle between the shoulders.
+        void Pitch(float radians);
         static WeaponPose Blend(const WeaponPose& from, const WeaponPose& to, float amount);
     };
+
+    constexpr float BowStringDistance = 0.17f; //!< From the grip back to the resting string
+    constexpr float BowDrawLength = 0.46f;
 
     //! Pose while standing or running with a weapon. runAmount goes from 0 to 1.
     WeaponPose GetCarryPose(WeaponId weapon, float runAmount);

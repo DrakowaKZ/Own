@@ -13,11 +13,11 @@
 
     <Include File="Source/Arsenal/ArsenalTypes.h" />
 
-    <NetworkInput Type="uint8_t" Name="WantedWeapon" Init="static_cast&lt;uint8_t&gt;(WeaponId::Pistol)" />
+    <NetworkInput Type="uint8_t" Name="WantedWeapon" Init="static_cast&lt;uint8_t&gt;(WeaponId::None)" />
     <NetworkInput Type="bool" Name="AttackPressed" Init="false" />
     <NetworkInput Type="bool" Name="AttackHeld" Init="false" />
 
-    <NetworkProperty Type="uint8_t" Name="EquippedWeapon" Init="static_cast&lt;uint8_t&gt;(WeaponId::Pistol)" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="WeaponId of the weapon in the hands" />
+    <NetworkProperty Type="uint8_t" Name="EquippedWeapon" Init="static_cast&lt;uint8_t&gt;(WeaponId::None)" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="WeaponId of the weapon in the hands" />
     <NetworkProperty Type="bool" Name="IsAttacking" Init="false" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Whether an attack is running" />
     <NetworkProperty Type="bool" Name="HasHit" Init="false" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Whether the running attack got to its hit" />
     <NetworkProperty Type="bool" Name="IsAttackQueued" Init="false" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Whether another attack follows the running one" />

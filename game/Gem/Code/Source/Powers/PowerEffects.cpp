@@ -318,6 +318,25 @@ namespace MultiplayerSample
         SpawnParticle(AZStd::move(rim));
     }
 
+    void PowerEffects::PlayLine(PowerElement element, const AZ::Vector3& from, const AZ::Vector3& to, float width)
+    {
+        const float length = (to - from).GetLength();
+        if (m_meshes == nullptr || length < 0.001f)
+        {
+            return;
+        }
+
+        Particle line;
+        line.m_shape = Shape::Box;
+        line.m_element = element;
+        line.m_position = (from + to) * 0.5f;
+        line.m_rotation = AlignY(to - from);
+        line.m_startSize = AZ::Vector3(width, length, width);
+        line.m_endSize = line.m_startSize;
+        line.m_life = 0.0001f;
+        SpawnParticle(AZStd::move(line));
+    }
+
     void PowerEffects::SetShielded(bool shielded)
     {
         if (m_meshes == nullptr || shielded == m_shielded)
@@ -429,6 +448,26 @@ namespace MultiplayerSample
             if (projectile.m_light.IsValid())
             {
                 m_lightProcessor->SetPosition(projectile.m_light, projectile.m_position);
+            }
+
+            if (power.m_isArrow)
+            {
+                const AZ::Vector3 tail = projectile.m_position - projectile.m_direction * 0.9f;
+                PlayLine(power.m_element, tail, projectile.m_position, power.m_size * 0.5f);
+
+                // One long streak for the way since the last frame
+                Particle streak;
+                streak.m_shape = Shape::Box;
+                streak.m_element = power.m_element;
+                streak.m_tone = Tone::Edge;
+                streak.m_position = tail - projectile.m_direction * step * 0.5f;
+                streak.m_rotation = AlignY(projectile.m_direction);
+                streak.m_startSize = AZ::Vector3(power.m_size * 0.7f, step * 1.05f, power.m_size * 0.7f);
+                streak.m_endSize = AZ::Vector3(0.0f, step * 1.05f, 0.0f);
+                streak.m_life = 0.22f;
+                SpawnParticle(AZStd::move(streak));
+                ++i;
+                continue;
             }
 
             // The ball itself is redrawn every tick with particles that live for about one frame

@@ -21,7 +21,8 @@ namespace MultiplayerSample
         void Deactivate();
 
         void StartAttack(WeaponId weapon, uint32_t step);
-        void Update(WeaponId weapon, float runAmount, bool isDying, float deltaTime);
+        //! aimPitch is the angle in radians that the player looks up.
+        void Update(WeaponId weapon, float runAmount, float aimPitch, bool isDying, float deltaTime);
 
         PowerEffects& GetEffects();
 
@@ -35,7 +36,11 @@ namespace MultiplayerSample
         };
 
         void LoadModels();
+        Model LoadModel(const char* path, PowerElement element, const AZ::Data::Asset<AZ::RPI::MaterialAsset>& solidAsset,
+            const AZ::Data::Asset<AZ::RPI::MaterialAsset>& glowAsset);
         void ShowWeapon(WeaponId weapon);
+        void HideWeapon();
+        void DrawBow(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose);
         void DrawSwing(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, const WeaponPose& carry, float fromSeconds);
 
         AZ::EntityId m_playerId;
@@ -43,7 +48,8 @@ namespace MultiplayerSample
         AZ::Render::MeshFeatureProcessorInterface* m_meshes = nullptr;
         AZStd::array<Model, WeaponCount> m_models;
 
-        WeaponId m_weapon = WeaponId::Pistol; //!< The weapon in the hands
+        Model m_arrow; //!< The arrow on the bow
+        WeaponId m_weapon = WeaponId::None; //!< The weapon in the hands
         float m_equipAmount = 0.0f; //!< How far the arms moved from the animation to the weapon
         float m_runAmount = 0.0f;
         bool m_isAttacking = false;

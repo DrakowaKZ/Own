@@ -202,8 +202,50 @@ def hammer():
     return m
 
 
+def bow():
+    """The game draws the string between the limb tips: 0.17 behind the grip, 0.70 up and down."""
+    m = Model()
+    m.lathe('Wrap', [(-.075, .0165), (0, .0190), (.075, .0165)], 12, (1.05, .85))
+    for s in (1, -1):
+        m.lathe('Gold', [(s * y, r) for y, r in ((.070, .017), (.078, .0235), (.092, .0235), (.100, .017))][::s], 12, (1.05, .85))
+        t = np.append(np.linspace(0, .938, 25), 1)
+        # Limb: forward at first, back to the string, and curled to the front at the end
+        x = .075 * np.sin(pi * np.minimum(t * 1.5, 1)) - .17 * np.clip((t - .30) / .638, 0, 1) ** 1.5
+        y = .090 + .650 * t
+        curl = np.clip((t - .938) / .062, 0, 1)
+        limb = np.stack([x + .03 * curl, s * y, 0 * t], 1)
+        m.sweep('DarkSteel', limb, .021 * (1 - .62 * t), 8, (0, 0, 1), .62)
+        m.sweep('Gold', limb[2:-1] + [.012, 0, 0], .0085 * (1 - .4 * t[2:-1]), 6, (0, 0, 1), 1.0)
+        for z in (1, -1):
+            m.sweep('Glow', limb[5:19] + [0, 0, z * .0105], .0032, 4, (0, 0, 1))
+        # Feather blades on the front of the limb
+        for k, (at, size) in enumerate(((6, .105), (10, .080), (14, .055))):
+            p = limb[at]
+            m.sweep('Gold' if k else 'Steel', [p, p + [size * .55, s * size * .25, 0], p + [size * .85, s * size * 1.1, 0]], [.014, .011, .0008], 6, (0, 0, 1), .35)
+        m.lathe('Gold', [(s * v, r) for v, r in ((.688, .006), (.694, .0125), (.706, .0125), (.712, .006))][::s], 10, center=(-.17, 0))
+    m.lathe('Glow', [(-.022, .001), (0, .014), (.022, .001)], 6, center=(.036, 0))
+    m.sweep('Cloth', [(-.165, -.70, 0), (-.185, -.75, .008), (-.175, -.81, .004), (-.195, -.88, .010)], [.004, .009, .010, .002], 6, (0, 0, 1), .25)
+    return m
+
+
+def arrow():
+    """The origin is the end that sits on the string."""
+    m = Model()
+    m.lathe('Wood', [(0, .0050), (.70, .0050)], 8)
+    m.lathe('Gold', [(-.008, .004), (0, .0075), (.025, .0060)], 8)
+    m.lathe('Gold', [(.685, .0055), (.695, .0100), (.720, .0085)], 8)
+    m.lathe('Glow', [(.715, .006), (.740, .0190), (.820, .0010)], 4, (1, .45))
+    for k in range(3):
+        a = 2 * pi * k / 3
+        d = np.array([cos(a), 0, sin(a)])
+        n = np.array([-sin(a), 0, cos(a)]) * .0008
+        shape = [(.030, .004), (.040, .030), (.130, .022), (.165, .004)]
+        m.rings('Cloth', [[d * r + [0, y, 0] + n * w for y, r in shape] for w in (-1, 1)])
+    return m
+
+
 if __name__ == '__main__':
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for make in (sword, staff, hammer):
+    for make in (sword, staff, hammer, bow, arrow):
         make().save(out / f'{make.__name__}.glb', make.__name__)

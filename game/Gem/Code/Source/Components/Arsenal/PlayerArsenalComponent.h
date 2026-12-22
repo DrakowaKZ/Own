@@ -34,8 +34,8 @@ namespace MultiplayerSample
 
         WeaponId GetWeapon() const;
 
-        //! The pistol has its own controls and animations in NetworkWeaponsComponent.
-        bool IsPistolEquipped() const;
+        //! Without a weapon from the arsenal, NetworkWeaponsComponent and its pistol are in charge.
+        bool HasWeapon() const;
 
 #if AZ_TRAIT_CLIENT
         //! Called every frame after the animations moved the skeleton and before it gets drawn.
@@ -82,7 +82,7 @@ namespace MultiplayerSample
         void StartAttack(uint32_t step);
         void Release(uint32_t step, const AttackDef& attack);
 
-        WeaponId m_wantedWeapon = WeaponId::Pistol;
+        WeaponId m_wantedWeapon = WeaponId::None;
         bool m_attackPressed = false;
         bool m_attackHeld = false;
 

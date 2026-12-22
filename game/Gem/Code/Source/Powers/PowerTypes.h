@@ -69,6 +69,7 @@ namespace MultiplayerSample
         float m_halfAngle = 180.0f;  //!< Degrees to each side of the attacker's front that a slash reaches
         float m_damage = 0.0f;       //!< Damage in the center, half of it at the edge. A slash does full damage everywhere
         float m_knockback = 0.0f;    //!< Speed given to hit players, meters per second
+        bool m_isArrow = false;      //!< A projectile that looks like an arrow instead of a ball
     };
 
     constexpr float MaxEnergy = 100.0f;

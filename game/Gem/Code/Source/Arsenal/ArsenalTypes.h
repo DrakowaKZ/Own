@@ -18,8 +18,9 @@ namespace MultiplayerSample
         Sword,
         Staff,
         Hammer,
-        Pistol, //!< The weapon of the original sample. NetworkWeaponsComponent takes care of it.
-        Count
+        Bow,
+        Count,
+        None = Count //!< Leaves the character to NetworkWeaponsComponent, such as for computer players
     };
 
     constexpr uint32_t WeaponCount = static_cast<uint32_t>(WeaponId::Count);
@@ -32,6 +33,8 @@ namespace MultiplayerSample
         float m_seconds = 0.5f;         //!< Until the next attack can start
         float m_hitSeconds = 0.2f;      //!< Until the attack hits
         float m_lungeSpeed = 0.0f;      //!< Speed to the front until the attack hits, meters per second
+        float m_shotDistance = 1.0f;    //!< Where a shot starts: meters in front of the player
+        float m_shotHeight = 1.75f;     //!< Where a shot starts: meters above the ground
     };
 
     struct WeaponDef
@@ -41,7 +44,7 @@ namespace MultiplayerSample
         const char* m_inputEvent;       //!< Event name in player.inputbindings
         const char* m_keyLabel;         //!< Key shown on the HUD
         const char* m_displayName;      //!< Name shown on the HUD
-        const char* m_modelPath;        //!< Product path without an extension, or nullptr
+        const char* m_modelPath;        //!< Product path without an extension
         float m_length = 0.0f;          //!< From the grip to the tip in meters
         float m_moveScale = 0.4f;       //!< Movement speed during an attack
         AZStd::array<AttackDef, AttackStepCount> m_attacks;

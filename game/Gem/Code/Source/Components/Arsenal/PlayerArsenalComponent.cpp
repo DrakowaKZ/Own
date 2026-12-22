@@ -27,7 +27,7 @@ namespace MultiplayerSample
 #if AZ_TRAIT_CLIENT
         bool IsValidAttack(uint8_t weapon, uint8_t step)
         {
-            return weapon < WeaponCount && step < AttackStepCount && static_cast<WeaponId>(weapon) != WeaponId::Pistol;
+            return weapon < WeaponCount && step < AttackStepCount;
         }
 #endif
     }
@@ -63,12 +63,12 @@ namespace MultiplayerSample
 
     WeaponId PlayerArsenalComponent::GetWeapon() const
     {
-        return static_cast<WeaponId>(AZStd::min<uint32_t>(GetEquippedWeapon(), WeaponCount - 1));
+        return static_cast<WeaponId>(AZStd::min<uint32_t>(GetEquippedWeapon(), WeaponCount));
     }
 
-    bool PlayerArsenalComponent::IsPistolEquipped() const
+    bool PlayerArsenalComponent::HasWeapon() const
     {
-        return GetWeapon() == WeaponId::Pistol;
+        return GetWeapon() != WeaponId::None;
     }
 
 #if AZ_TRAIT_CLIENT
@@ -87,10 +87,16 @@ namespace MultiplayerSample
             isDying = animation->GetActiveAnimStates().GetBit(aznumeric_cast<uint32_t>(CharacterAnimState::Dying));
         }
 
-        m_visuals.Update(GetWeapon(), runAmount, isDying, deltaTime);
+        float aimPitch = 0.0f;
+        if (const auto* camera = GetEntity()->FindComponent<NetworkSimplePlayerCameraComponent>())
+        {
+            aimPitch = camera->GetAimAngles().GetX();
+        }
+
+        m_visuals.Update(GetWeapon(), runAmount, aimPitch, isDying, deltaTime);
         if (auto* pistol = GetEntity()->FindComponent<AttachPlayerWeaponComponent>())
         {
-            pistol->SetVisible(IsPistolEquipped());
+            pistol->SetVisible(!HasWeapon());
         }
         m_hud.Update(GetWeapon());
     }
@@ -255,7 +261,7 @@ namespace MultiplayerSample
         }
 
         const bool wantsAttack = arsenalInput->m_attackPressed || arsenalInput->m_attackHeld || GetIsAttackQueued();
-        if (wantsAttack && !GetParent().IsPistolEquipped())
+        if (wantsAttack && GetParent().HasWeapon())
         {
             StartAttack(GetComboSecondsLeft() > 0.0f ? (GetAttackStep() + 1u) % AttackStepCount : 0u);
         }
@@ -312,8 +318,8 @@ namespace MultiplayerSample
         switch (attack.m_hit.m_kind)
         {
         case PowerKind::Projectile:
-            // Roughly where the head of the staff is
-            origin = feet + GetFront() * 1.0f + AZ::Vector3::CreateAxisZ(1.75f);
+            // Roughly where the head of the staff or the arrow on the bow is
+            origin = feet + GetFront() * attack.m_shotDistance + AZ::Vector3::CreateAxisZ(attack.m_shotHeight);
             target = FindAimPoint(GetEntityId(),
                 GetNetworkSimplePlayerCameraComponentController()->GetCameraTransform(/*collisionEnabled=*/false), attack.m_hit, origin);
             break;

@@ -66,6 +66,8 @@ namespace MultiplayerSample
                 return AZ::Color(1.0f, 0.35f, 0.90f, 1.0f);
             case PowerElement::Earth:
                 return AZ::Color(1.0f, 0.45f, 0.08f, 1.0f);
+            case PowerElement::Wind:
+                return AZ::Color(0.25f, 1.0f, 0.80f, 1.0f);
             default:
                 return AZ::Color(0.35f, 0.70f, 1.0f, 1.0f);
             }
@@ -163,7 +165,7 @@ namespace MultiplayerSample
     void ArsenalVisuals::Activate(AZ::EntityId playerId)
     {
         m_playerId = playerId;
-        m_weapon = WeaponId::Pistol;
+        m_weapon = WeaponId::None;
         m_equipAmount = 0.0f;
         m_isAttacking = false;
         m_effects.Activate(playerId);
@@ -186,6 +188,10 @@ namespace MultiplayerSample
                     m_meshes->ReleaseMesh(model.m_mesh);
                 }
             }
+            if (m_arrow.m_mesh.IsValid())
+            {
+                m_meshes->ReleaseMesh(m_arrow.m_mesh);
+            }
         }
         m_meshes = nullptr;
         m_effects.Deactivate();
@@ -197,66 +203,69 @@ namespace MultiplayerSample
         const auto glowAsset = LoadMaterial(WeaponGlowMaterialPath);
         for (const WeaponDef& weapon : GetWeaponDefs())
         {
-            if (weapon.m_modelPath == nullptr)
-            {
-                continue;
-            }
+            m_models[static_cast<size_t>(weapon.m_id)] = LoadModel(weapon.m_modelPath, weapon.m_element, solidAsset, glowAsset);
+        }
+        m_arrow = LoadModel("weapons/arrow", GetWeaponDef(WeaponId::Bow).m_element, solidAsset, glowAsset);
+    }
 
-            // Older engine versions leave the source extension out of the product name
-            AZ::Data::Asset<AZ::RPI::ModelAsset> asset;
-            for (const char* extension : { ".glb.azmodel", ".azmodel" })
-            {
-                if (!asset.IsReady())
-                {
-                    asset = AZ::RPI::AssetUtils::LoadAssetByProductPath<AZ::RPI::ModelAsset>(
-                        (AZStd::string(weapon.m_modelPath) + extension).c_str(), AZ::RPI::AssetUtils::TraceLevel::None);
-                }
-            }
+    ArsenalVisuals::Model ArsenalVisuals::LoadModel(const char* path, PowerElement element,
+        const AZ::Data::Asset<AZ::RPI::MaterialAsset>& solidAsset, const AZ::Data::Asset<AZ::RPI::MaterialAsset>& glowAsset)
+    {
+        Model model;
+        // Older engine versions leave the source extension out of the product name
+        AZ::Data::Asset<AZ::RPI::ModelAsset> asset;
+        for (const char* extension : { ".glb.azmodel", ".azmodel" })
+        {
             if (!asset.IsReady())
             {
-                AZ_Error("Arsenal", false, "Could not load the weapon model %s", weapon.m_modelPath);
-                continue;
+                asset = AZ::RPI::AssetUtils::LoadAssetByProductPath<AZ::RPI::ModelAsset>(
+                    (AZStd::string(path) + extension).c_str(), AZ::RPI::AssetUtils::TraceLevel::None);
             }
-
-            AZ::Render::CustomMaterialMap materials;
-            for (const auto& [slotId, slot] : asset->GetMaterialSlots())
-            {
-                const MaterialLook* look = FindLook(slot.m_displayName.GetStringView());
-                const auto& materialAsset = look != nullptr ? solidAsset : glowAsset;
-                AZ::Data::Instance<AZ::RPI::Material> material =
-                    materialAsset.IsReady() ? AZ::RPI::Material::Create(materialAsset) : AZ::Data::Instance<AZ::RPI::Material>();
-                if (!material)
-                {
-                    continue; // The model has a plain material of its own
-                }
-
-                const AZ::Color color = look != nullptr ? look->m_color : GetGlowColor(weapon.m_element);
-                material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("baseColor.color")), color);
-                if (look != nullptr)
-                {
-                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("metallic.factor")), look->m_metallic);
-                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("roughness.factor")), look->m_roughness);
-                }
-                else
-                {
-                    const float glow = cl_WeaponsGlow;
-                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("emissive.color")), color);
-                    material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("emissive.intensity")), glow);
-                }
-                material->Compile();
-                materials[AZ::Render::CustomMaterialId(AZ::Render::DefaultCustomMaterialLodIndex, slotId)] = { material, {} };
-            }
-
-            Model& model = m_models[static_cast<size_t>(weapon.m_id)];
-            AZ::Render::MeshHandleDescriptor descriptor(asset, materials);
-            descriptor.m_isRayTracingEnabled = false;
-            model.m_mesh = m_meshes->AcquireMesh(descriptor);
-            m_meshes->SetVisible(model.m_mesh, false);
-
-            // The files have Y up. Depending on its settings, the asset pipeline turns that to Z or leaves it.
-            const AZ::Vector3 size = asset->GetAabb().GetExtents();
-            model.m_rotation = size.GetY() > size.GetZ() ? AZ::Quaternion::CreateRotationX(AZ::Constants::HalfPi) : AZ::Quaternion::CreateIdentity();
         }
+        if (!asset.IsReady())
+        {
+            AZ_Error("Arsenal", false, "Could not load the weapon model %s", path);
+            return model;
+        }
+
+        AZ::Render::CustomMaterialMap materials;
+        for (const auto& [slotId, slot] : asset->GetMaterialSlots())
+        {
+            const MaterialLook* look = FindLook(slot.m_displayName.GetStringView());
+            const auto& materialAsset = look != nullptr ? solidAsset : glowAsset;
+            AZ::Data::Instance<AZ::RPI::Material> material =
+                materialAsset.IsReady() ? AZ::RPI::Material::Create(materialAsset) : AZ::Data::Instance<AZ::RPI::Material>();
+            if (!material)
+            {
+                continue; // The model has a plain material of its own
+            }
+
+            const AZ::Color color = look != nullptr ? look->m_color : GetGlowColor(element);
+            material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("baseColor.color")), color);
+            if (look != nullptr)
+            {
+                material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("metallic.factor")), look->m_metallic);
+                material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("roughness.factor")), look->m_roughness);
+            }
+            else
+            {
+                const float glow = cl_WeaponsGlow;
+                material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("emissive.color")), color);
+                material->SetPropertyValue(material->FindPropertyIndex(AZ::Name("emissive.intensity")), glow);
+            }
+            material->Compile();
+            materials[AZ::Render::CustomMaterialId(AZ::Render::DefaultCustomMaterialLodIndex, slotId)] = { material, {} };
+        }
+
+        AZ::Render::MeshHandleDescriptor descriptor(asset, materials);
+        descriptor.m_isRayTracingEnabled = false;
+        model.m_mesh = m_meshes->AcquireMesh(descriptor);
+        m_meshes->SetVisible(model.m_mesh, false);
+
+        // The files have Y up. Depending on its settings, the asset pipeline turns that to Z or leaves it.
+        const AZ::Vector3 size = asset->GetAabb().GetExtents();
+        model.m_rotation = size.GetY() > size.GetZ() ? AZ::Quaternion::CreateRotationX(AZ::Constants::HalfPi) : AZ::Quaternion::CreateIdentity();
+        return model;
     }
 
     PowerEffects& ArsenalVisuals::GetEffects()
@@ -281,21 +290,30 @@ namespace MultiplayerSample
             return;
         }
 
-        for (const WeaponId id : { m_weapon, weapon })
-        {
-            const MeshHandle& mesh = m_models[static_cast<size_t>(id)].m_mesh;
-            if (mesh.IsValid())
-            {
-                m_meshes->SetVisible(mesh, id == weapon);
-            }
-        }
+        // The new weapon shows up once it is in the hand
+        HideWeapon();
         m_weapon = weapon;
         m_isAttacking = false;
         m_equipAmount = 0.0f;
-        m_lastPose = GetCarryPose(weapon, m_runAmount);
+        if (weapon != WeaponId::None)
+        {
+            m_lastPose = GetCarryPose(weapon, m_runAmount);
+        }
     }
 
-    void ArsenalVisuals::Update(WeaponId weapon, float runAmount, bool isDying, float deltaTime)
+    void ArsenalVisuals::HideWeapon()
+    {
+        if (m_weapon != WeaponId::None && m_models[static_cast<size_t>(m_weapon)].m_mesh.IsValid())
+        {
+            m_meshes->SetVisible(m_models[static_cast<size_t>(m_weapon)].m_mesh, false);
+        }
+        if (m_arrow.m_mesh.IsValid())
+        {
+            m_meshes->SetVisible(m_arrow.m_mesh, false);
+        }
+    }
+
+    void ArsenalVisuals::Update(WeaponId weapon, float runAmount, float aimPitch, bool isDying, float deltaTime)
     {
         if (m_meshes == nullptr)
         {
@@ -305,7 +323,7 @@ namespace MultiplayerSample
         m_effects.Tick(deltaTime);
         m_runAmount += (AZ::GetClamp(runAmount, 0.0f, 1.0f) - m_runAmount) * AZ::GetClamp(deltaTime * 10.0f, 0.0f, 1.0f);
         ShowWeapon(weapon);
-        if (m_weapon == WeaponId::Pistol)
+        if (m_weapon == WeaponId::None)
         {
             return;
         }
@@ -341,16 +359,19 @@ namespace MultiplayerSample
             pose = WeaponPose::Blend(m_lastPose, carry, AZ::GetClamp(deltaTime * 12.0f, 0.0f, 1.0f));
         }
         m_lastPose = pose;
+        if (m_weapon == WeaponId::Bow)
+        {
+            // Aim up and down as far as the bow is raised
+            pose.Pitch(aimPitch * pose.m_stringHold);
+            pose.m_lean -= aimPitch * pose.m_stringHold * 0.4f;
+        }
 
         const AZ::Transform player = actorInstance->GetWorldSpaceTransform().ToAZTransform();
         const Model& model = m_models[static_cast<size_t>(m_weapon)];
         if (isDying)
         {
             // The falling body lets go of the weapon
-            if (model.m_mesh.IsValid())
-            {
-                m_meshes->SetVisible(model.m_mesh, false);
-            }
+            HideWeapon();
             return;
         }
 
@@ -366,9 +387,39 @@ namespace MultiplayerSample
             m_meshes->SetVisible(model.m_mesh, true);
             m_meshes->SetTransform(model.m_mesh, player * inHand, scale);
         }
-        if (m_isAttacking)
+        if (m_weapon == WeaponId::Bow)
+        {
+            DrawBow(player, grip, pose);
+        }
+        else if (m_isAttacking)
         {
             DrawSwing(player, grip, pose, carry, lastAttackSeconds);
+        }
+    }
+
+    void ArsenalVisuals::DrawBow(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose)
+    {
+        // The string follows the hand until it lets go
+        const bool isDrawing = m_isAttacking && pose.m_stringHold > 0.9f &&
+            m_attackSeconds < GetWeaponDef(WeaponId::Bow).m_attacks[m_attackStep].m_hitSeconds;
+        const AZ::Vector3 forward = pose.GetEdgeDirection();
+        const AZ::Vector3 nock = isDrawing ? grip + pose.GetNock() : grip - forward * BowStringDistance;
+        const AZ::Vector3 limb = pose.GetTipDirection() * GetWeaponDef(WeaponId::Bow).m_length;
+        for (const float side : { 1.0f, -1.0f })
+        {
+            const AZ::Vector3 limbTip = grip - forward * BowStringDistance + limb * side;
+            m_effects.PlayLine(PowerElement::Wind, player.TransformPoint(limbTip), player.TransformPoint(nock), 0.007f);
+        }
+
+        if (m_arrow.m_mesh.IsValid())
+        {
+            m_meshes->SetVisible(m_arrow.m_mesh, isDrawing);
+            if (isDrawing)
+            {
+                const AZ::Quaternion toFront = AZ::Quaternion::CreateShortestArc(AZ::Vector3::CreateAxisZ(), forward);
+                const AZ::Transform onString = AZ::Transform::CreateFromQuaternionAndTranslation(toFront * m_arrow.m_rotation, nock);
+                m_meshes->SetTransform(m_arrow.m_mesh, player * onString);
+            }
         }
     }
 

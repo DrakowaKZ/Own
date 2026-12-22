@@ -34,6 +34,8 @@ namespace MultiplayerSample
         void PlayHit(PowerElement element, const AZ::Vector3& position);
         //! One piece of the trail behind a swinging weapon, between two places of its inner and its outer end.
         void PlaySwing(PowerElement element, const AZ::Vector3& fromInner, const AZ::Vector3& fromOuter, const AZ::Vector3& toInner, const AZ::Vector3& toOuter);
+        //! A thin glowing line that is gone in the next frame, so it has to be drawn again every frame.
+        void PlayLine(PowerElement element, const AZ::Vector3& from, const AZ::Vector3& to, float width);
         void SetShielded(bool shielded);
         void Tick(float deltaTime);
 

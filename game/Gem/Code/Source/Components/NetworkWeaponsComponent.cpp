@@ -492,8 +492,8 @@ namespace MultiplayerSample
         NetworkWeaponsComponentNetworkInput* weaponInput = input.FindComponentInput<NetworkWeaponsComponentNetworkInput>();
         NetworkPlayerMovementComponentNetworkInput* playerInput = input.FindComponentInput<NetworkPlayerMovementComponentNetworkInput>();
 
-        // The fire button belongs to the other weapons while one of them is equipped
-        if (const auto* arsenal = GetEntity()->FindComponent<PlayerArsenalComponent>(); arsenal != nullptr && !arsenal->IsPistolEquipped())
+        // The fire button belongs to the other weapons while a player holds one of them
+        if (const auto* arsenal = GetEntity()->FindComponent<PlayerArsenalComponent>(); arsenal != nullptr && arsenal->HasWeapon())
         {
             weaponInput->m_draw = false;
             weaponInput->m_firing = WeaponActivationBitset();

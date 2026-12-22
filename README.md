@@ -24,6 +24,6 @@
 | 1 | Меч | два быстрых удара и выпад сверху |
 | 2 | Посох | два магических снаряда и один большой |
 | 3 | Молот | два широких замаха и удар в землю с волной |
-| 4 | Пистолет | оружие из примера |
+| 4 | Лук | две быстрые стрелы и одна усиленная |
 
 Числа — в [`ArsenalTypes.cpp`](game/Gem/Code/Source/Arsenal/ArsenalTypes.cpp), движения рук — в [`WeaponPose.cpp`](game/Gem/Code/Source/Arsenal/WeaponPose.cpp). Модели создаёт [`make_weapons.py`](tools/make_weapons.py): `python tools/make_weapons.py game/Weapons`. Меню открывают Esc и F10, клавиша 1 теперь занята мечом.
