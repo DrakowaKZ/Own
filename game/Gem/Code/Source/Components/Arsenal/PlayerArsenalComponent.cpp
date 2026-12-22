@@ -81,6 +81,7 @@ namespace MultiplayerSample
             movement.m_runAmount = AZ::Vector2(velocity.GetX(), velocity.GetY()).GetLength() / AZStd::max(playerMovement->GetSprintSpeed(), 0.1f);
             const AZ::Vector3 local = GetEntity()->GetTransform()->GetWorldTM().GetRotation().GetInverseFast().TransformVector(velocity);
             movement.m_velocity = AZ::Vector3(local.GetX(), local.GetY(), 0.0f);
+            movement.m_verticalSpeed = velocity.GetZ();
         }
         if (const auto* animation = GetEntity()->FindComponent<NetworkAnimationComponent>())
         {
@@ -89,8 +90,9 @@ namespace MultiplayerSample
                 return animation->GetActiveAnimStates().GetBit(aznumeric_cast<uint32_t>(state));
             };
             movement.m_isDying = hasState(CharacterAnimState::Dying);
-            movement.m_isOnGround =
-                !hasState(CharacterAnimState::Jumping) && !hasState(CharacterAnimState::Falling) && !hasState(CharacterAnimState::Crouching);
+            movement.m_isInAir = hasState(CharacterAnimState::Jumping) || hasState(CharacterAnimState::Falling);
+            movement.m_isCrouching = hasState(CharacterAnimState::Crouching);
+            movement.m_isOnGround = !movement.m_isInAir && !movement.m_isCrouching;
         }
         if (const auto* camera = GetEntity()->FindComponent<NetworkSimplePlayerCameraComponent>())
         {

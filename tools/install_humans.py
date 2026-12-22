@@ -43,10 +43,10 @@ MOTIONS = {
     "staff_attack_2": MAGIC + "Standing 1H Magic Attack 02",
     "staff_attack_3": MAGIC + "Standing 2H Magic Attack 01",
     "hammer_idle": AXE + "standing idle",
-    "hammer_run_forward": AXE + "standing run forward",
-    "hammer_run_backward": AXE + "standing run back",
-    "hammer_run_left": SWORD + "strafe (3)",
-    "hammer_run_right": SWORD + "strafe (4)",
+    "hammer_run_forward": MAGIC + "Standing Run Forward",
+    "hammer_run_backward": MAGIC + "Standing Run Back",
+    "hammer_run_left": MAGIC + "Standing Run Left",
+    "hammer_run_right": MAGIC + "Standing Run Right",
     "hammer_attack_1": AXE + "standing melee attack horizontal",
     "hammer_attack_2": AXE + "standing melee attack backhand",
     "hammer_attack_3": AXE + "standing melee attack downward",
@@ -64,6 +64,10 @@ MOTIONS = {
     "dash_backward": BOW + "dodge backward",
     "dash_left": BOW + "dodge left",
     "dash_right": BOW + "dodge right",
+    "sprint": MAGIC + "Standing Sprint Forward",
+    "jump_standing": SWORD + "jump (2)",
+    "jump_running": SWORD + "jump",
+    "fall": "Pro Longbow Pack/fall a loop",
 }
 
 

@@ -299,12 +299,13 @@ namespace MultiplayerSample
         m_attackSeconds = 0.0f;
         m_attackStart = m_lastPose;
         m_hitStopSeconds = 0.0f;
+        m_hadHitStop = false;
         m_equipAmount = 1.0f;
         m_equipSeconds = EquipSeconds;
         m_isCasting = false;
         if (m_recordings.HasWeapon(weapon))
         {
-            m_recordings.Play(GetAttackMotion(weapon, step), GetWeaponDef(weapon).m_attacks[step].m_hitSeconds, 0.10f);
+            m_recordings.Play(GetAttackMotion(weapon, step), GetWeaponDef(weapon).m_attacks[step].m_hitSeconds, 0.16f);
         }
     }
 
@@ -325,10 +326,11 @@ namespace MultiplayerSample
         const AttackDef& attack = GetWeaponDef(m_weapon).m_attacks[m_attackStep];
         // The word from the server can be late. A stop long after the hit would only look like a hitch.
         constexpr float LateSeconds = 0.12f;
-        if (attack.m_hit.m_kind != PowerKind::Projectile && m_hitStopSeconds <= 0.0f && m_attackSeconds >= attack.m_hitSeconds &&
+        if (attack.m_hit.m_kind != PowerKind::Projectile && !m_hadHitStop && m_attackSeconds >= attack.m_hitSeconds &&
             m_attackSeconds < attack.m_hitSeconds + LateSeconds)
         {
-            m_hitStopSeconds = m_weapon == WeaponId::Hammer ? 0.09f : 0.05f;
+            m_hitStopSeconds = m_weapon == WeaponId::Hammer ? 0.06f : 0.035f;
+            m_hadHitStop = true;
         }
     }
 
@@ -516,6 +518,85 @@ namespace MultiplayerSample
         }
     }
 
+    RecordedMotion ArsenalVisuals::GetBaseMotion(const Movement& movement, const AZ::Vector3& velocity, float deltaTime)
+    {
+        const float speed = velocity.GetLength();
+        if (!movement.m_isInAir)
+        {
+            m_airSeconds = 0.0f;
+            m_airMotion = RecordedMotion::None;
+        }
+        else if (m_recordings.Has(RecordedMotion::JumpStanding) && m_recordings.Has(RecordedMotion::JumpRunning) &&
+            m_recordings.Has(RecordedMotion::Fall))
+        {
+            // Steps and slopes lift the feet for a moment, too. That is no fall yet.
+            constexpr float StepSeconds = 0.2f;
+            constexpr float JumpMotionSeconds = 0.9f;
+            constexpr float JumpSpeed = 1.5f;
+            m_airSeconds += deltaTime;
+            if (m_airMotion == RecordedMotion::None && movement.m_verticalSpeed > JumpSpeed)
+            {
+                m_airMotion = speed > 1.0f ? RecordedMotion::JumpRunning : RecordedMotion::JumpStanding;
+                m_airSeconds = 0.0f;
+            }
+            else if (m_airSeconds > (m_airMotion == RecordedMotion::None ? StepSeconds : JumpMotionSeconds))
+            {
+                m_airMotion = RecordedMotion::Fall;
+            }
+            if (m_airMotion != RecordedMotion::None)
+            {
+                return m_airMotion;
+            }
+        }
+
+        if (movement.m_isCrouching)
+        {
+            return GetIdleMotion(m_weapon);
+        }
+        const RecordedMotion lastLegs =
+            m_recordings.GetPlayingLegs() != RecordedMotion::None ? m_recordings.GetPlayingLegs() : m_recordings.GetPlaying();
+        if (speed < (m_recordings.GetRunSpeed(lastLegs) > 0.0f ? 0.4f : 0.7f))
+        {
+            return GetIdleMotion(m_weapon);
+        }
+        const bool isForward = velocity.GetY() > AZStd::abs(velocity.GetX()) * 0.7f;
+        if (isForward && speed > (lastLegs == RecordedMotion::Sprint ? 5.0f : 5.4f) && m_recordings.Has(RecordedMotion::Sprint))
+        {
+            return RecordedMotion::Sprint;
+        }
+        return GetRunMotion(m_weapon, velocity);
+    }
+
+    bool ArsenalVisuals::CanLeaveAction() const
+    {
+        if (m_isAttacking)
+        {
+            return m_attackSeconds >= GetWeaponDef(m_weapon).m_attacks[m_attackStep].m_seconds;
+        }
+        return m_castSeconds >= (m_castPower == PowerId::Dash ? 0.30f : 0.42f);
+    }
+
+    AZ::Vector3 ArsenalVisuals::GetLean(const AZ::Transform& player, const AZ::Vector3& velocity, float deltaTime)
+    {
+        const AZ::Vector3 front = player.GetBasisY();
+        const float heading = AZStd::atan2(-front.GetX(), front.GetY());
+        const float turn = AZStd::atan2(sinf(heading - m_lastHeading), cosf(heading - m_lastHeading));
+        m_lastHeading = heading;
+        const float turnSpeed = deltaTime > 0.001f ? AZ::GetClamp(turn / deltaTime, -6.0f, 6.0f) : 0.0f;
+
+        const AZ::Vector3 change = velocity - m_smoothVelocity;
+        m_smoothVelocity += change * AZ::GetClamp(deltaTime * 7.0f, 0.0f, 1.0f);
+        // The body leans to where the force pushes it, or it would fall over
+        const AZ::Vector3 inTurn(-turnSpeed * velocity.GetY(), turnSpeed * velocity.GetX(), 0.0f);
+        const AZ::Vector3 force = change * 0.028f + inTurn * 0.006f;
+        AZ::Vector3 wanted(-force.GetY(), force.GetX(), 0.0f);
+        constexpr float LargestLean = 0.14f;
+        const float length = wanted.GetLength();
+        wanted *= length > LargestLean ? LargestLean / length : 1.0f;
+        m_lean += (wanted - m_lean) * AZ::GetClamp(deltaTime * 9.0f, 0.0f, 1.0f);
+        return m_lean;
+    }
+
     WeaponPose ArsenalVisuals::UpdateRecording(EMotionFX::ActorInstance& actorInstance, const Movement& movement, float deltaTime)
     {
         const AZ::Transform player = actorInstance.GetWorldSpaceTransform().ToAZTransform();
@@ -527,58 +608,92 @@ namespace MultiplayerSample
             m_isCasting = m_recordings.Has(cast);
             // A power interrupts an attack only for the eye
             m_isAttacking = m_isAttacking && !m_isCasting;
-            m_recordings.Play(cast, CastHitSeconds, 0.08f);
+            m_recordings.Play(cast, CastHitSeconds, 0.14f);
         }
 
-        const float moveSpeed = movement.m_velocity.GetLength();
-        const bool isRunning = movement.m_isOnGround && moveSpeed > (m_recordings.GetRunSpeed(m_recordings.GetPlaying()) > 0.0f ? 0.3f : 0.6f);
-        const RecordedMotion loop = isRunning ? GetRunMotion(m_weapon, movement.m_velocity) : GetIdleMotion(m_weapon);
-        const bool isActing = m_isAttacking || m_isCasting;
-        if (isActing ? m_recordings.IsFinished() : m_recordings.GetPlaying() != loop)
+        const bool isDashing = m_isCasting && m_castPower == PowerId::Dash;
+        // An attack slows the player down
+        const AZ::Vector3 velocity = isDashing && !CanLeaveAction() ? AZ::Vector3::CreateZero() : movement.m_velocity * GetMoveScale();
+        const RecordedMotion idle = GetIdleMotion(m_weapon);
+        const RecordedMotion base = GetBaseMotion(movement, velocity, deltaTime);
+        constexpr float JumpRiseSeconds = 0.40f;
+        const bool isJump = base == RecordedMotion::JumpRunning || base == RecordedMotion::JumpStanding;
+        const float baseHitSeconds = isJump ? JumpRiseSeconds : 0.0f;
+
+        // Nobody stands still to the end of a movement when they want to go on. And a loop is never an attack.
+        if ((m_isAttacking || m_isCasting) &&
+            (m_recordings.IsFinished() || m_recordings.IsLoop() || (base != idle && CanLeaveAction())))
         {
-            m_recordings.Play(loop, 0.0f, isActing ? 0.25f : 0.18f);
             m_isAttacking = false;
             m_isCasting = false;
         }
+        if (m_isAttacking || m_isCasting)
+        {
+            // The legs keep running or jumping. Standing people and a dash use the whole body.
+            const bool isWholeBody = base == idle || (m_isCasting && m_castPower == PowerId::Dash);
+            m_recordings.PlayLegs(isWholeBody ? RecordedMotion::None : base, baseHitSeconds, 0.22f);
+        }
+        else
+        {
+            const bool wasActing = !m_recordings.IsLoop() && m_recordings.GetPlaying() != base;
+            if (m_recordings.GetPlaying() != base)
+            {
+                m_recordings.Play(base, baseHitSeconds, isJump ? 0.14f : wasActing ? 0.32f : 0.24f);
+            }
+            m_recordings.PlayLegs(RecordedMotion::None, 0.0f, 0.24f);
+        }
 
-        float speed = 1.0f;
+        RecordedMotions::Step step;
+        step.m_deltaTime = deltaTime;
         if (m_isAttacking)
         {
-            constexpr float HitStopSpeed = 0.08f;
-            speed = m_hitStopSeconds > 0.0f ? HitStopSpeed : 1.0f;
+            constexpr float HitStopSpeed = 0.15f;
+            step.m_bodyRate = m_hitStopSeconds > 0.0f ? HitStopSpeed : 1.0f;
             m_hitStopSeconds -= deltaTime;
-            m_attackSeconds += deltaTime * speed;
+            m_attackSeconds += deltaTime * step.m_bodyRate;
         }
-        const float recordedSpeed = m_recordings.GetRunSpeed(m_recordings.GetPlaying());
-        if (recordedSpeed > 0.0f)
+        const auto getRunRate = [&](RecordedMotion motion, float otherwise)
         {
             // The feet keep up with the ground
-            speed = AZ::GetClamp(moveSpeed / recordedSpeed, 0.6f, 1.9f);
-        }
+            const float recordedSpeed = m_recordings.GetRunSpeed(motion);
+            return recordedSpeed > 0.0f ? AZ::GetClamp(velocity.GetLength() / recordedSpeed, 0.5f, 1.5f) : otherwise;
+        };
+        step.m_bodyRate = getRunRate(m_recordings.GetPlaying(), step.m_bodyRate);
+        step.m_legRate = getRunRate(m_recordings.GetPlayingLegs(), 1.0f);
 
-        // Runs and standing people use the whole body. An attack while running leaves the legs to the animation graph, and so does a jump.
-        // A dash always takes everything.
-        const bool isDashing = m_isCasting && m_castPower == PowerId::Dash;
-        const float standing = m_groundAmount * (1.0f - AZ::GetClamp(m_runAmount * 4.0f, 0.0f, 1.0f));
-        const float follow = AZ::GetClamp(deltaTime * 14.0f, 0.0f, 1.0f);
-        const float legAmount = isDashing ? 1.0f : recordedSpeed > 0.0f ? m_groundAmount : standing;
-        m_legAmount += (legAmount - m_legAmount) * follow;
-        m_recordings.Update(actorInstance, m_legAmount, deltaTime * speed);
+        // Only crouching is left to the animation graph, and jumping if there is no recording of it
+        const float follow = AZ::GetClamp(deltaTime * 12.0f, 0.0f, 1.0f);
+        const bool hasLegs = !movement.m_isCrouching && (!movement.m_isInAir || m_recordings.Has(RecordedMotion::Fall));
+        m_legAmount += ((isDashing || hasLegs ? 1.0f : 0.0f) - m_legAmount) * follow;
+        step.m_legAmount = m_legAmount;
+        // Diagonal runs turn the legs, while the chest keeps looking ahead
+        const bool isRunning = m_recordings.GetRunSpeed(base) > 0.0f;
+        const float runTurn = !isRunning ? 0.0f
+            : base == RecordedMotion::Sprint ? AZStd::atan2(-velocity.GetX(), velocity.GetY())
+                                             : GetRunTurn(velocity);
+        m_runTurn += (runTurn - m_runTurn) * follow;
+        step.m_legTurn = m_runTurn;
+        m_recordings.Update(actorInstance, step);
 
         ActorSkeleton skeleton(actorInstance);
-        // Diagonal runs turn the legs, while the upper body keeps looking ahead
-        m_runTurn += ((recordedSpeed > 0.0f ? GetRunTurn(movement.m_velocity) : 0.0f) - m_runTurn) * follow;
-        if (AZStd::abs(m_runTurn) > 0.01f)
+        const AZ::Vector3 lean = GetLean(player, movement.m_isInAir || isDashing ? AZ::Vector3::CreateZero() : velocity, deltaTime);
+        if (lean.GetLength() > 0.002f)
         {
-            skeleton.Rotate(PoseJoint::Hips, AZ::Quaternion::CreateRotationZ(m_runTurn));
-            skeleton.Rotate(PoseJoint::Spine, AZ::Quaternion::CreateRotationZ(-m_runTurn));
+            // Around the feet
+            const AZ::Quaternion rotation = AZ::Quaternion::CreateFromScaledAxisAngle(lean);
+            const AZ::Vector3 hips = skeleton.GetPosition(PoseJoint::Hips);
+            skeleton.Move(PoseJoint::Hips, rotation.TransformVector(hips) - hips);
+            skeleton.Rotate(PoseJoint::Hips, rotation);
         }
-        const bool isDrawing = m_weapon == WeaponId::Bow && m_isAttacking &&
-            m_attackSeconds < GetWeaponDef(WeaponId::Bow).m_attacks[m_attackStep].m_hitSeconds;
-        if (isDrawing)
+
+        const float hitSeconds = GetWeaponDef(m_weapon).m_attacks[m_attackStep].m_hitSeconds;
+        const bool isShooting = m_weapon == WeaponId::Bow && m_isAttacking;
+        const bool isDrawing = isShooting && m_attackSeconds < hitSeconds;
+        m_aimAmount += ((isShooting && m_attackSeconds < hitSeconds + 0.2f ? 1.0f : 0.0f) - m_aimAmount) * follow;
+        if (m_aimAmount > 0.01f)
         {
             // Aim up and down with the back
-            const AZ::Quaternion third = AZ::Quaternion::CreateRotationX(movement.m_aimPitch / 3.0f);
+            const AZ::Quaternion third = AZ::Quaternion::CreateRotationX(movement.m_aimPitch * m_aimAmount / 3.0f);
             skeleton.Rotate(PoseJoint::Spine, third);
             skeleton.Rotate(PoseJoint::Spine1, third);
             skeleton.Rotate(PoseJoint::Spine2, third);

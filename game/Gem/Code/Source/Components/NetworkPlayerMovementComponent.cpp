@@ -431,7 +431,25 @@ namespace MultiplayerSample
             }
         }
 
-        // If the player isn't trying to move, set the self-generated XY velocity to 0.
+        // Changes the XY velocity as fast as a person can. What is left of a dash doesn't count.
+        const auto AccelerateTo = [this, &selfGeneratedVelocity, onGround, deltaTime](const AZ::Vector2& wantedVelocity)
+        {
+            constexpr float GroundAcceleration = 32.0f; // Meters per second squared
+            constexpr float AirAcceleration = 20.0f;
+            AZ::Vector2 velocity(selfGeneratedVelocity.GetX(), selfGeneratedVelocity.GetY());
+            const float fastest = AZStd::max(GetSprintSpeed(), 0.1f);
+            const float currentSpeed = velocity.GetLength();
+            if (currentSpeed > fastest)
+            {
+                velocity *= fastest / currentSpeed;
+            }
+            const AZ::Vector2 change = wantedVelocity - velocity;
+            const float changeSpeed = change.GetLength();
+            const float largestChange = (onGround ? GroundAcceleration : AirAcceleration) * deltaTime;
+            return changeSpeed <= largestChange ? wantedVelocity : velocity + change * (largestChange / changeSpeed);
+        };
+
+        // If the player isn't trying to move, slow the self-generated XY velocity down to 0.
         // If they *are* trying to move, set a velocity based on the XY movement direction requested and the Z direction based
         // on the slope of the ground directly ahead vs what's currently under the player.
         if (fwdBack != 0.0f || leftRight != 0.0f)
@@ -444,10 +462,10 @@ namespace MultiplayerSample
             // to get the moveVelocity.
             const AZ::Vector3 moveVelocity = GetSlopeHeading(targetHeadingAngleRadians) * speed;
 
-            // Immediately switch to the newly-requested XY movement direction, even if in midair.
-            // We've chosen not to apply acceleration / deceleration.
-            selfGeneratedVelocity.SetX(moveVelocity.GetX());
-            selfGeneratedVelocity.SetY(moveVelocity.GetY());
+            // People need a moment to get going and to change their direction
+            const AZ::Vector2 newVelocity = AccelerateTo(AZ::Vector2(moveVelocity.GetX(), moveVelocity.GetY()));
+            selfGeneratedVelocity.SetX(newVelocity.GetX());
+            selfGeneratedVelocity.SetY(newVelocity.GetY());
 
             // If we're jumping, use the jumping/falling Z velocity. If we're on the ground or falling not from a jump, then we'll
             // add in any movement velocity. This will be 0 if there's no ground near us, but it will be in the direction of the ground
@@ -468,9 +486,9 @@ namespace MultiplayerSample
         }
         else
         {
-            // instant deceleration for now
-            selfGeneratedVelocity.SetX(0.f);
-            selfGeneratedVelocity.SetY(0.f);
+            const AZ::Vector2 newVelocity = AccelerateTo(AZ::Vector2::CreateZero());
+            selfGeneratedVelocity.SetX(newVelocity.GetX());
+            selfGeneratedVelocity.SetY(newVelocity.GetY());
         }
 
         SetVelocityFromExternalSources(velocityFromExternalSources);

@@ -33,6 +33,9 @@ namespace MultiplayerSample
             AZ::Vector3 m_velocity = AZ::Vector3::CreateZero(); //!< On the ground in the space of the character, meters per second
             float m_aimPitch = 0.0f; //!< Angle in radians that the player looks up
             bool m_isOnGround = true; //!< And neither jumping nor crouching, so the feet can take a stance
+            bool m_isInAir = false;
+            bool m_isCrouching = false;
+            float m_verticalSpeed = 0.0f; //!< Meters per second
             bool m_isDying = false;
         };
         void Update(WeaponId weapon, const Movement& movement, float deltaTime);
@@ -58,6 +61,12 @@ namespace MultiplayerSample
         void HideWeapon();
         //! Plays the movements of real people. Returns the weapon in their hands.
         WeaponPose UpdateRecording(EMotionFX::ActorInstance& actorInstance, const Movement& movement, float deltaTime);
+        //! What the body does while there is no attack and no power.
+        RecordedMotion GetBaseMotion(const Movement& movement, const AZ::Vector3& velocity, float deltaTime);
+        //! Whether the character is done with the attack or the power so far that it can walk away from it.
+        bool CanLeaveAction() const;
+        //! How far the body leans into a turn or a new speed, as axis times angle.
+        AZ::Vector3 GetLean(const AZ::Transform& player, const AZ::Vector3& velocity, float deltaTime);
         void DrawWeapon(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, float deltaTime);
         void DrawRecordedSwing(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, float fromSeconds);
         void DrawBow(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose);
@@ -84,9 +93,16 @@ namespace MultiplayerSample
         RecordedMotions m_recordings;
         float m_runTurn = 0.0f; //!< Angle in radians of the legs while running diagonally
         float m_legAmount = 1.0f; //!< How much the legs follow a recording
+        float m_aimAmount = 0.0f; //!< How much the back follows the aim up and down
+        RecordedMotion m_airMotion = RecordedMotion::None; //!< Jump or fall, while the player is in the air
+        float m_airSeconds = 0.0f;
+        AZ::Vector3 m_smoothVelocity = AZ::Vector3::CreateZero();
+        AZ::Vector3 m_lean = AZ::Vector3::CreateZero();
+        float m_lastHeading = 0.0f;
         AZ::Vector3 m_lastGrip = AZ::Vector3::CreateZero(); //!< In the world, for the trail of a recorded swing
         AZ::Vector3 m_lastTip = AZ::Vector3::CreateZero();
         float m_hitStopSeconds = 0.0f;
+        bool m_hadHitStop = false; //!< One attack stops only once, however many enemies it hits
         AZ::Vector3 m_lastCenter = AZ::Vector3::CreateZero(); //!< Middle between the shoulders in the world
 
         bool m_isCasting = false;

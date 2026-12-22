@@ -575,7 +575,9 @@
                     "Id": 5387953310772448141,
                     "m_template": {
                         "$type": "MultiplayerSample::NetworkPlayerMovementComponent",
-                        "SprintSpeed": 6.0,
+                        "WalkSpeed": 4.5,
+                        "SprintSpeed": 6.5,
+                        "ReverseSpeed": 3.5,
                         "MaxJumpHeight": 1.625
                     }
                 },
