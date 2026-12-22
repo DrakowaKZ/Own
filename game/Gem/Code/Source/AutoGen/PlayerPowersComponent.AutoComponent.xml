@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+
+<Component
+    Name="PlayerPowersComponent"
+    Namespace="MultiplayerSample"
+    OverrideComponent="true"
+    OverrideController="true"
+    OverrideInclude="Source/Components/Powers/PlayerPowersComponent.h"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+    <ComponentRelation Constraint="Required" HasController="true" Name="NetworkTransformComponent" Namespace="Multiplayer" Include="Multiplayer/Components/NetworkTransformComponent.h" />
+    <ComponentRelation Constraint="Required" HasController="true" Name="NetworkSimplePlayerCameraComponent" Namespace="MultiplayerSample" Include="Source/Components/NetworkSimplePlayerCameraComponent.h" />
+
+    <Include File="Source/Powers/PowerTypes.h" />
+
+    <NetworkInput Type="uint16_t" Name="RequestedPowers" Init="0" />
+
+    <NetworkProperty Type="float" Name="Energy" Init="MaxEnergy" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Energy left to cast powers" />
+    <NetworkProperty Type="float" Name="Cooldowns" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Array" Count="PowerCount" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Seconds until each power can be cast again" />
+    <NetworkProperty Type="float" Name="DashSecondsLeft" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Seconds left in the current dash" />
+    <NetworkProperty Type="AZ::Vector3" Name="DashVelocity" Init="AZ::Vector3::CreateZero()" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Velocity of the current dash" />
+    <NetworkProperty Type="uint16_t" Name="CastCount" Init="0" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Number of casts, used to match a projectile with its explosion" />
+    <NetworkProperty Type="float" Name="ShieldSecondsLeft" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Seconds left in the current shield" />
+
+    <RemoteProcedure Name="RPC_PowerCast" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="true" GenerateEventBindings="false" Description="Shows a cast to everyone but the caster, who already predicted it">
+        <Param Type="uint8_t" Name="Power" />
+        <Param Type="uint16_t" Name="CastId" />
+        <Param Type="AZ::Vector3" Name="Origin" />
+        <Param Type="AZ::Vector3" Name="Target" />
+    </RemoteProcedure>
+
+    <RemoteProcedure Name="RPC_PowerImpact" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="true" GenerateEventBindings="false" Description="Shows where a projectile exploded">
+        <Param Type="uint8_t" Name="Power" />
+        <Param Type="uint16_t" Name="CastId" />
+        <Param Type="AZ::Vector3" Name="Position" />
+    </RemoteProcedure>
+</Component>

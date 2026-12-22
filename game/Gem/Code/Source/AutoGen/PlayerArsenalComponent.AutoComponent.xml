@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+
+<Component
+    Name="PlayerArsenalComponent"
+    Namespace="MultiplayerSample"
+    OverrideComponent="true"
+    OverrideController="true"
+    OverrideInclude="Source/Components/Arsenal/PlayerArsenalComponent.h"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+    <ComponentRelation Constraint="Required" HasController="true" Name="NetworkTransformComponent" Namespace="Multiplayer" Include="Multiplayer/Components/NetworkTransformComponent.h" />
+    <ComponentRelation Constraint="Required" HasController="true" Name="NetworkSimplePlayerCameraComponent" Namespace="MultiplayerSample" Include="Source/Components/NetworkSimplePlayerCameraComponent.h" />
+
+    <Include File="Source/Arsenal/ArsenalTypes.h" />
+
+    <NetworkInput Type="uint8_t" Name="WantedWeapon" Init="static_cast&lt;uint8_t&gt;(WeaponId::None)" />
+    <NetworkInput Type="bool" Name="AttackPressed" Init="false" />
+    <NetworkInput Type="bool" Name="AttackHeld" Init="false" />
+
+    <NetworkProperty Type="uint8_t" Name="EquippedWeapon" Init="static_cast&lt;uint8_t&gt;(WeaponId::None)" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="WeaponId of the weapon in the hands" />
+    <NetworkProperty Type="bool" Name="IsAttacking" Init="false" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Whether an attack is running" />
+    <NetworkProperty Type="bool" Name="HasHit" Init="false" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Whether the running attack got to its hit" />
+    <NetworkProperty Type="bool" Name="IsAttackQueued" Init="false" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Whether another attack follows the running one" />
+    <NetworkProperty Type="uint8_t" Name="AttackStep" Init="0" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Place of the last attack in its combo" />
+    <NetworkProperty Type="float" Name="AttackSeconds" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Time since the running attack started" />
+    <NetworkProperty Type="float" Name="ComboSecondsLeft" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Time left to continue the combo" />
+    <NetworkProperty Type="uint16_t" Name="AttackCount" Init="0" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Number of attacks, used to match a shot with its explosion" />
+
+    <RemoteProcedure Name="RPC_AttackStarted" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="true" GenerateEventBindings="false" Description="Shows an attack to everyone but the attacker, who already predicted it">
+        <Param Type="uint8_t" Name="Weapon" />
+        <Param Type="uint8_t" Name="Step" />
+    </RemoteProcedure>
+
+    <RemoteProcedure Name="RPC_AttackReleased" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="true" GenerateEventBindings="false" Description="Shows the shot or the shock wave of an attack to everyone but the attacker">
+        <Param Type="uint8_t" Name="Weapon" />
+        <Param Type="uint8_t" Name="Step" />
+        <Param Type="uint16_t" Name="AttackId" />
+        <Param Type="AZ::Vector3" Name="Origin" />
+        <Param Type="AZ::Vector3" Name="Target" />
+    </RemoteProcedure>
+
+    <RemoteProcedure Name="RPC_ShotImpact" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="true" GenerateEventBindings="false" Description="Shows where a shot exploded">
+        <Param Type="uint8_t" Name="Weapon" />
+        <Param Type="uint8_t" Name="Step" />
+        <Param Type="uint16_t" Name="AttackId" />
+        <Param Type="AZ::Vector3" Name="Position" />
+    </RemoteProcedure>
+
+    <RemoteProcedure Name="RPC_WeaponHit" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="false" GenerateEventBindings="false" Description="Shows sparks where a weapon hit something">
+        <Param Type="uint8_t" Name="Weapon" />
+        <Param Type="AZ::Vector3" Name="Position" />
+    </RemoteProcedure>
+</Component>

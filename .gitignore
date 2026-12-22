@@ -1,0 +1,4 @@
+# Files from Mixamo may not be shared
+Humans/
+*.fbx
+__pycache__/
