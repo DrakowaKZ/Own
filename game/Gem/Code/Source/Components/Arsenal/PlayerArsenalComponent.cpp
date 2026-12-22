@@ -74,31 +74,43 @@ namespace MultiplayerSample
 #if AZ_TRAIT_CLIENT
     void PlayerArsenalComponent::UpdateVisuals(float deltaTime)
     {
-        float runAmount = 0.0f;
-        if (const auto* movement = GetEntity()->FindComponent<NetworkPlayerMovementComponent>())
+        ArsenalVisuals::Movement movement;
+        if (const auto* playerMovement = GetEntity()->FindComponent<NetworkPlayerMovementComponent>())
         {
-            const AZ::Vector3 velocity = movement->GetSelfGeneratedVelocity();
-            runAmount = AZ::Vector2(velocity.GetX(), velocity.GetY()).GetLength() / AZStd::max(movement->GetSprintSpeed(), 0.1f);
+            const AZ::Vector3 velocity = playerMovement->GetSelfGeneratedVelocity();
+            movement.m_runAmount = AZ::Vector2(velocity.GetX(), velocity.GetY()).GetLength() / AZStd::max(playerMovement->GetSprintSpeed(), 0.1f);
         }
-
-        bool isDying = false;
         if (const auto* animation = GetEntity()->FindComponent<NetworkAnimationComponent>())
         {
-            isDying = animation->GetActiveAnimStates().GetBit(aznumeric_cast<uint32_t>(CharacterAnimState::Dying));
+            const auto hasState = [animation](CharacterAnimState state)
+            {
+                return animation->GetActiveAnimStates().GetBit(aznumeric_cast<uint32_t>(state));
+            };
+            movement.m_isDying = hasState(CharacterAnimState::Dying);
+            movement.m_isOnGround =
+                !hasState(CharacterAnimState::Jumping) && !hasState(CharacterAnimState::Falling) && !hasState(CharacterAnimState::Crouching);
         }
-
-        float aimPitch = 0.0f;
         if (const auto* camera = GetEntity()->FindComponent<NetworkSimplePlayerCameraComponent>())
         {
-            aimPitch = camera->GetAimAngles().GetX();
+            movement.m_aimPitch = camera->GetAimAngles().GetX();
         }
 
-        m_visuals.Update(GetWeapon(), runAmount, aimPitch, isDying, deltaTime);
+        m_visuals.Update(GetWeapon(), movement, deltaTime);
         if (auto* pistol = GetEntity()->FindComponent<AttachPlayerWeaponComponent>())
         {
             pistol->SetVisible(!HasWeapon());
         }
         m_hud.Update(GetWeapon());
+    }
+
+    float PlayerArsenalComponent::GetVisualMoveScale() const
+    {
+        return m_visuals.GetMoveScale();
+    }
+
+    void PlayerArsenalComponent::PlayPower(PowerId power, const AZ::Vector3& direction)
+    {
+        m_visuals.StartCast(power, direction);
     }
 
     void PlayerArsenalComponent::PlayAttack(WeaponId weapon, uint32_t step)
@@ -145,6 +157,7 @@ namespace MultiplayerSample
     {
         if (weapon < WeaponCount)
         {
+            m_visuals.OnWeaponHit();
             m_visuals.GetEffects().PlayHit(GetWeaponDef(static_cast<WeaponId>(weapon)).m_element, position);
         }
     }

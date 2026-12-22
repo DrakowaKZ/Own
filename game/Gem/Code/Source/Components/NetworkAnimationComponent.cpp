@@ -124,6 +124,12 @@ namespace MultiplayerSample
             const AZ::Transform worldTm = GetEntity()->GetTransform()->GetWorldTM();
             const float maxSpeed = GetNetworkPlayerMovementComponent()->GetSprintSpeed();
             AZ::Vector3 velocity = GetNetworkPlayerMovementComponent()->GetSelfGeneratedVelocity();
+#if AZ_TRAIT_CLIENT
+            if (const auto* arsenal = GetEntity()->FindComponent<PlayerArsenalComponent>())
+            {
+                velocity *= arsenal->GetVisualMoveScale();
+            }
+#endif
             AZ::Vector2 velocity2d = AZ::Vector2(velocity.GetX(), velocity.GetY());
 
             if (GetVelocityIsLocal())

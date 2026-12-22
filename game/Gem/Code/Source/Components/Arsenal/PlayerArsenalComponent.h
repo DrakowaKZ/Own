@@ -41,6 +41,10 @@ namespace MultiplayerSample
         //! Called every frame after the animations moved the skeleton and before it gets drawn.
         void UpdateVisuals(float deltaTime);
 
+        //! How fast the legs should move, because attacks slow the player down.
+        float GetVisualMoveScale() const;
+        //! Moves the body for one of the powers in PlayerPowersComponent.
+        void PlayPower(PowerId power, const AZ::Vector3& direction);
         void PlayAttack(WeaponId weapon, uint32_t step);
         void PlayRelease(WeaponId weapon, uint32_t step, uint16_t attackId, const AZ::Vector3& origin, const AZ::Vector3& target);
 

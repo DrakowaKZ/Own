@@ -7,6 +7,7 @@
 
 #include <Source/Components/Powers/PlayerPowersComponent.h>
 
+#include <Source/Components/Arsenal/PlayerArsenalComponent.h>
 #include <Source/Components/NetworkMatchComponent.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
@@ -58,6 +59,10 @@ namespace MultiplayerSample
     void PlayerPowersComponent::PlayCast(PowerId power, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target)
     {
         m_effects.PlayCast(GetPowerDef(power), castId, origin, target);
+        if (auto* arsenal = GetEntity()->FindComponent<PlayerArsenalComponent>())
+        {
+            arsenal->PlayPower(power, target - origin);
+        }
     }
 
     void PlayerPowersComponent::HandleRPC_PowerCast([[maybe_unused]] AzNetworking::IConnection* invokingConnection,

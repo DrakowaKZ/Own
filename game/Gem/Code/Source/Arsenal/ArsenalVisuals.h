@@ -21,8 +21,22 @@ namespace MultiplayerSample
         void Deactivate();
 
         void StartAttack(WeaponId weapon, uint32_t step);
-        //! aimPitch is the angle in radians that the player looks up.
-        void Update(WeaponId weapon, float runAmount, float aimPitch, bool isDying, float deltaTime);
+        //! Moves the body for a power. The direction in the world only matters for a dash.
+        void StartCast(PowerId power, const AZ::Vector3& direction);
+        //! The weapon got stuck in an enemy for a moment.
+        void OnWeaponHit();
+
+        struct Movement
+        {
+            float m_runAmount = 0.0f; //!< Speed compared to a sprint
+            float m_aimPitch = 0.0f; //!< Angle in radians that the player looks up
+            bool m_isOnGround = true; //!< And neither jumping nor crouching, so the feet can take a stance
+            bool m_isDying = false;
+        };
+        void Update(WeaponId weapon, const Movement& movement, float deltaTime);
+
+        //! How fast the legs should move compared to the speed that the player asked for.
+        float GetMoveScale() const;
 
         PowerEffects& GetEffects();
 
@@ -41,7 +55,8 @@ namespace MultiplayerSample
         void ShowWeapon(WeaponId weapon);
         void HideWeapon();
         void DrawBow(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose);
-        void DrawSwing(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, const WeaponPose& carry, float fromSeconds);
+        void DrawSwing(const AZ::Transform& player, const AZ::Vector3& grip, const WeaponPose& pose, const WeaponPose& carry, float fromSeconds,
+            const AZ::Vector3& fromCenter);
 
         AZ::EntityId m_playerId;
         PowerEffects m_effects;
@@ -50,12 +65,22 @@ namespace MultiplayerSample
 
         Model m_arrow; //!< The arrow on the bow
         WeaponId m_weapon = WeaponId::None; //!< The weapon in the hands
-        float m_equipAmount = 0.0f; //!< How far the arms moved from the animation to the weapon
+        float m_equipAmount = 0.0f; //!< Size of a weapon that just came into the hand
+        float m_equipSeconds = 0.0f;
         float m_runAmount = 0.0f;
+        float m_groundAmount = 1.0f;
+        float m_idleSeconds = 0.0f;
         bool m_isAttacking = false;
         uint32_t m_attackStep = 0;
         float m_attackSeconds = 0.0f;
         WeaponPose m_attackStart; //!< Pose at the start of the attack, which can be the end of another attack
         WeaponPose m_lastPose;
+        float m_hitStopSeconds = 0.0f;
+        AZ::Vector3 m_lastCenter = AZ::Vector3::CreateZero(); //!< Middle between the shoulders in the world
+
+        bool m_isCasting = false;
+        PowerId m_castPower = PowerId::Dash;
+        float m_castSeconds = 0.0f;
+        AZ::Vector3 m_castDirection = AZ::Vector3::CreateZero();
     };
 }
