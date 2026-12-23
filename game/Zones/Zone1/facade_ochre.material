@@ -1,0 +1,20 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "emissive.enable": true,
+        "emissive.intensity": 1.5,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./facade_ochre_basecolor.png",
+        "normal.textureMap": "./facade_ochre_normal.png",
+        "roughness.textureMap": "./facade_ochre_roughness.png",
+        "emissive.textureMap": "./facade_ochre_emissive.png"
+    }
+}

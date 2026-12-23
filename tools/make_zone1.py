@@ -7,7 +7,7 @@ import binascii, hashlib, json, struct, sys, uuid
 from math import atan2, ceil, cos, degrees, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SIZE = 1024
 ZONE = 'Zones/Zone1'
@@ -44,6 +44,13 @@ STEPPE_ROAD = curve((560, 560), ((640, 600), (660, 640), (690, 665)), ((720, 690
 STORY = curve((190, 345), ((300, 395), (330, 280), (395, 350)), ((460, 420), (540, 440), (560, 560)), ((580, 680), (760, 700), (850, 705)),
               ((940, 710), (920, 850), (905, 950)), ((890, 1050), (740, 1020), (648, 1030)))
 POST_PATH = curve((560, 575), ((500, 700), (370, 830), (270, 1010)))
+# The streets of the quarter: driveways to the entrances, and the closed way out of the town
+LANES = [np.concatenate([at(*a) + (at(*b) - at(*a)) * np.linspace(0, 1, max(2, int(hypot(b[0] - a[0], b[1] - a[1]) / 2)), endpoint=False)[:, None]
+                         for a, b in zip(line, line[1:])] + [at(*line[-1])[None]]) for line in (
+    ((222, 361), (222, 330), (214, 308), (196, 292), (176, 284), (166, 270), (165, 255), (175, 250), (300, 250), (314, 254), (319, 266), (319, 372)),
+    ((372, 372), (372, 268), (376, 258), (386, 254), (466, 254), (477, 259), (480, 270), (480, 398)),
+    ((480, 332), (524, 332), (533, 327), (536, 316), (536, 270), (540, 262), (550, 258), (630, 258)),
+    ((236, 362), (212, 357), (190, 356), (150, 362), (96, 366)))]
 HILLS = [(1085, 720, 95, 250, 21), (560, 1220, 420, 62, 17), (90, 960, 62, 230, 19), (905, 965, 105, 72, 7)]
 
 STOP, QUARTER, BREAK, OUTPOST, BRIDGE, YURTS, CIRCLE, RIFT, POST = (
@@ -113,7 +120,7 @@ def make_height():
         h = level + (h - level) * smooth(radius, radius + edge, d)
         return level
 
-    for line, half in ((STREET, 5), (STEPPE_ROAD, 4), (POST_PATH, 2.5), (STORY, 2.5)):
+    for line, half in (*((line, 7 if k == 3 else 5) for k, line in enumerate(LANES)), (STREET, 7.5), (STEPPE_ROAD, 4), (POST_PATH, 2.5), (STORY, 2.5)):
         d = distance(line)
         h += (blur(h, 9) - h) * (1 - smooth(half, half + 9, d))
     flatten(OUTPOST, 34, 22)
@@ -163,6 +170,8 @@ def make_masks():
     rift = np.hypot(X - RIFT[0], Y - RIFT[1]) + 9 * fbm(16, 91, 3)
     rock = np.maximum(smooth(0.42, 0.70, slope), 1 - smooth(48, 72, rift))
     street = 1 - smooth(4.8, 5.8, distance(STREET) + 0.8 * fbm(6, 95, 2))
+    for line in LANES:
+        street = np.maximum(street, 1 - smooth(2.8, 3.8, distance(line) + 0.8 * fbm(6, 95, 2)))
     trail = 1 - smooth(2.6, 4.4, np.minimum(distance(STEPPE_ROAD), distance(POST_PATH) + 1.4) + 1.2 * fbm(7, 97, 2))
     yards = (1 - smooth(26, 34, np.hypot(X - OUTPOST[0], Y - OUTPOST[1]) + 4 * fbm(12, 99, 2)))
     street = np.maximum(street, 0.9 * yards)
@@ -272,14 +281,14 @@ def make_ground():
     ground('rock', h, tint(COLORS['rock'], 1.1 * h - 0.25, 0.08 * grain), 6, 0.9, 5, 0.35)
 
 
-def make_facade():
-    """4 windows by 4 floors, 12 x 12 m of a panel house"""
+def make_facade(name='facade', wall=(.66, .64, .60), band=None, seed=307):
+    """4 windows by 4 floors, 12 x 12 m of a panel house. band: the color of the wall between the floors"""
     n = 1024
     t = dict(size=n, extent=n, tile=True)
     dirt = fbm(300, 301, 5, **t)
-    rgb = np.array([.66, .64, .60]) * (1 + 0.09 * dirt + 0.03 * noise(2, 303, **t))[..., None]
+    rgb = np.array(wall) * (1 + 0.09 * dirt + 0.03 * noise(2, 303, **t))[..., None]
     height, rough, glow = np.full((n, n), 1.0), np.full((n, n), 0.9), np.zeros((n, n, 3))
-    rng = np.random.default_rng(307)
+    rng = np.random.default_rng(seed)
     cell = n // 4
     for row in range(4):
         for col in range(4):
@@ -289,6 +298,8 @@ def make_facade():
                 height[s, x:x + cell], rgb[s, x:x + cell] = 0.6, (.33, .32, .31)
             for s in (slice(x, x + 5), slice(x + cell - 5, x + cell)):
                 height[y:y + cell, s], rgb[y:y + cell, s] = 0.6, (.33, .32, .31)
+            if band:
+                rgb[y + cell - 72:y + cell - 6, x:x + cell] = np.array(band) * (1 + .12 * rng.uniform(-1, 1, (66, cell, 1)))
             # 1.7 x 1.5 m, its bottom 0.9 m above the floor
             x0, y0, w, h = x + 55, y + 52, 146, 128
             rgb[y0 - 7:y0 + h + 7, x0 - 7:x0 + w + 7] = (.80, .80, .78)
@@ -304,14 +315,71 @@ def make_facade():
                     glow[y0:y0 + h, a:b] = (1.0, .62, .26)
             rgb[y0 + h:y0 + h + 40, x0 + 8:x0 + w - 8] *= np.linspace(.78, 1, 40)[:, None, None]
             rgb[y0 + h + 3:y0 + h + 9, x0 - 9:x0 + w + 9] = (.88, .91, .95)    # Snow on the sill
-    save_rgb('facade_basecolor.png', rgb)
-    save_rgb('facade_normal.png', normal_map(blur(height, 1.2), 2.2))
-    save_rgb('facade_roughness.png', np.repeat(rough[..., None], 3, 2))
-    save_rgb('facade_emissive.png', glow)
-    write_material('facade', {'emissive.enable': True, 'emissive.intensity': 1.5, 'emissive.color': [1.0, 1.0, 1.0, 1.0], 'roughness.lowerBound': 0.0,
+    save_rgb(f'{name}_basecolor.png', rgb)
+    save_rgb(f'{name}_normal.png', normal_map(blur(height, 1.2), 2.2))
+    save_rgb(f'{name}_roughness.png', np.repeat(rough[..., None], 3, 2))
+    save_rgb(f'{name}_emissive.png', glow)
+    write_material(name, {'emissive.enable': True, 'emissive.intensity': 1.5, 'emissive.color': [1.0, 1.0, 1.0, 1.0], 'roughness.lowerBound': 0.0,
                               'roughness.upperBound': 1.0},
-                   {'baseColor': 'facade_basecolor.png', 'normal': 'facade_normal.png', 'roughness': 'facade_roughness.png',
-                    'emissive': 'facade_emissive.png'})
+                   {'baseColor': f'{name}_basecolor.png', 'normal': f'{name}_normal.png', 'roughness': f'{name}_roughness.png',
+                    'emissive': f'{name}_emissive.png'})
+
+
+# One row of the texture for each sign: the text, its color and the color of the plate
+SIGNS = [('АЗЫҚ-ТҮЛІК', (1, 1, 1), (.75, .10, .08)), ('ДӘРІХАНА', (1, 1, 1), (.04, .48, .22)), ('ДҮКЕН 24', (.12, .10, .05), (1.0, .70, .10)),
+         ('ТОЙХАНА', (1.0, .84, .45), (.32, .05, .16)), ('АСТАНА', (1, 1, 1), (.05, .22, .50)), ('ЖОЛ ЖАБЫҚ', (.1, .1, .1), (1.0, .62, .06)),
+         ('АРХОНТ', (.55, .97, 1.0), (.03, .07, .10)), ('КӨК БӨРІ', (1.0, .84, .45), (.05, .30, .48))]
+
+
+def make_signs():
+    font = next(f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf') if Path(f).exists())
+    sheet = Image.new('RGB', (1024, 1024))
+    draw = ImageDraw.Draw(sheet)
+    color = lambda c: tuple(int(255 * v) for v in c)
+    for k, (text, front, back) in enumerate(SIGNS):
+        draw.rectangle((0, 128 * k, 1024, 128 * k + 127), color(back))
+        draw.rectangle((8, 128 * k + 8, 1015, 128 * k + 119), outline=color(front), width=4)
+        draw.text((512, 128 * k + 63), text, color(front), ImageFont.truetype(font, 84), 'mm')
+    sheet.save(OUT / 'signs_basecolor.png', optimize=True)
+    write_material('signs', {'roughness.factor': 0.5, 'emissive.enable': True, 'emissive.intensity': 0.6, 'emissive.color': [1.0, 1.0, 1.0, 1.0]},
+                   {'baseColor': 'signs_basecolor.png', 'emissive': 'signs_basecolor.png'})
+
+
+def make_mosaic():
+    """Smalt on the blind end of a house, 9 x 12 m: a sun over the steppe and ram's horns, an old ornament"""
+    w, h = 768, 1024
+    sheet = Image.new('RGB', (w, h), (28, 112, 142))
+    draw = ImageDraw.Draw(sheet)
+    gold, cream, red = (222, 164, 56), (232, 222, 196), (164, 52, 38)
+    for k in range(24):
+        a = 2 * pi * k / 24
+        draw.polygon([(384 + 125 * cos(a - .08), 330 + 125 * sin(a - .08)), (384 + (215 if k % 2 else 180) * cos(a), 330 + (215 if k % 2 else 180) * sin(a)),
+                      (384 + 125 * cos(a + .08), 330 + 125 * sin(a + .08))], gold)
+    draw.ellipse((274, 220, 494, 440), gold)
+    draw.ellipse((300, 246, 468, 414), red)
+    for y, c in ((600, (70, 142, 120)), (640, (196, 156, 84)), (690, (160, 112, 58))):
+        draw.polygon([(0, h), (0, y), *((x, y + 22 * sin(x / 95 + y)) for x in range(0, w + 1, 16)), (w, h)], c)
+
+    def horns(x, y, size, color):
+        for side in (-1, 1):
+            u = np.linspace(0, 1, 60)
+            a, d = pi + 6.0 * u, .95 * size * (1 - .62 * u)
+            line = [(x, y + size * 1.6)] + [(x + side * (size * .95 + r * cos(b)), y + r * sin(b)) for b, r in zip(a, d)]
+            draw.line(line, color, max(4, int(size * .24)), 'curve')
+
+    horns(384, 800, 92, cream)
+    for x in range(48, w, 96):
+        horns(x, 42, 21, cream)
+        horns(x, 962, 21, cream)
+    for box in ((0, 0, w - 1, h - 1), (0, 90, w - 1, 98), (0, 930, w - 1, 938)):
+        draw.rectangle(box, outline=gold, width=8)
+    rgb, rng = np.asarray(sheet, float) / 255, np.random.default_rng(353)
+    tiles = rgb[4::8, 4::8] * (1 + .16 * rng.uniform(-1, 1, (h // 8, w // 8, 1)))    # Each tile has its own shade
+    tiles[(fbm(40, 359, 3, size=128, extent=128)[:, :96] > .95)] = (.47, .46, .44)    # Some fell off
+    rgb = np.repeat(np.repeat(tiles, 8, 0), 8, 1)
+    rgb[::8], rgb[:, ::8] = rgb[::8] * .6, rgb[:, ::8] * .6
+    save_rgb('mosaic_basecolor.png', rgb)
+    write_material('mosaic', {'roughness.factor': 0.4}, {'baseColor': 'mosaic_basecolor.png'})
 
 
 def make_far_facade():
@@ -350,10 +418,12 @@ def make_building_materials():
             ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('bark', [.17, .13, .11], 0.0, 0.95), ('straw', [.70, .56, .31], 0.0, 0.95),
             ('straw_dark', [.48, .36, .19], 0.0, 0.95),
             ('birch', [.70, .68, .64], 0.0, 0.85), ('car_paint', [.22, .27, .32], 0.3, 0.5), ('car_red', [.33, .06, .05], 0.3, 0.5), ('glass', [.04, .06, .08], 0.0, 0.15),
+            ('wall_green', [.30, .42, .33], 0.0, 0.9), ('wall_rose', [.56, .38, .33], 0.0, 0.9), ('paint', [.80, .80, .76], 0.0, 0.8), ('bus_green', [.10, .42, .20], 0.2, 0.5),
+            ('canvas', [.24, .28, .19], 0.0, 1.0), ('banner', [.05, .30, .48], 0.0, 0.9), ('sand', [.52, .45, .32], 0.0, 1.0), ('warning', [.85, .33, .05], 0.0, 0.6),
             ('play_yellow', [.75, .48, .06], 0.0, 0.6), ('play_blue', [.07, .25, .50], 0.0, 0.6),
             ('far_town', [.34, .40, .50], 0.0, 1.0), ('far_ground', [.62, .62, .58], 0.0, 1.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'metallic.factor': metal, 'roughness.factor': rough}, {})
-    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('rift_crystal', [.42, .10, 1.0], 3.5), ('lamp', [1.0, .72, .40], 5.0)):
+    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('rift_crystal', [.42, .10, 1.0], 3.5), ('lamp', [1.0, .72, .40], 5.0), ('fire', [1.0, .36, .06], 5.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'emissive.enable': True, 'emissive.color': [*color, 1.0], 'emissive.intensity': power,
                               'roughness.factor': 0.4}, {})
 
@@ -405,6 +475,15 @@ class Shape:
 
     def collide(self, center, size, angle=0.0, tilt=0.0):
         self.colliders.append((np.asarray(center, float), np.asarray(size, float), angle, tilt))
+
+    def sign(self, material, center, width, height, angle=0.0, area=(0, 0, 1, 1)):
+        """A picture that looks to the south, or to the east with angle 90. area: left, top, right, bottom of the texture"""
+        side, (u0, v0, u1, v1) = np.array([cos(radians(angle)), sin(radians(angle)), 0]) * width / 2, area
+        up = np.array([0, 0, height / 2])
+        self.face(material, [center - side - up, center + side - up, center + side + up, center - side + up], [(u0, v1), (u1, v1), (u1, v0), (u0, v0)])
+
+    def text(self, number, center, width, height, angle=0.0):
+        self.sign('signs', center, width, height, angle, (0, number / 8, 1, (number + 1) / 8))
 
     def lathe(self, material, profile, sides=16, center=(0, 0), start=0.0):
         """profile: (z, radius) from the bottom to the top"""
@@ -458,29 +537,46 @@ FLOOR = 3.0
 PLINTH = 1.2
 
 
-def house(name, length, floors, seed):
+def house(name, length, floors, seed, facade='facade', mosaic=False):
     """A panel house along X, made of 12 m sections. floors: one number for each section; ruined ones are lower than their neighbours."""
     s, rng = Shape(name), np.random.default_rng(seed)
     depth, part, highest = 13.2, length / len(floors), max(floors)
     s.box('concrete', (0, 0, PLINTH / 2 - 1.5), (length + .3, depth + .3, PLINTH + 3), skip='b')
     for k, n in enumerate(floors):
         x, top = -length / 2 + part * (k + .5), PLINTH + n * FLOOR
-        s.box('facade', (x, 0, (PLINTH + top) / 2), (part, depth, top - PLINTH), skip='bt', uv_scale=12)
+        open_floors = min(2, n - 1) if n < highest else 0
+        whole = top - open_floors * FLOOR
+        s.box(facade, (x, 0, (PLINTH + whole) / 2), (part, depth, whole - PLINTH), skip='bt', uv_scale=12)
+        for floor in range(open_floors):    # The front fell off, and one looks into the rooms
+            z, back = whole + floor * FLOOR, 5.2 if floor else 6.6
+            s.box('concrete', (x, (depth - back) / 2 - 1.2, z + .05), (part, back + 2.4, .22), solid=False)
+            s.box(facade, (x, depth / 2 - .15, z + FLOOR / 2), (part, .3, FLOOR), skip='bt', uv_scale=12)
+            s.box('wall_green', (x, depth / 2 - .34, z + FLOOR / 2), (part, .08, FLOOR - .1), solid=False)
+            for k2, a in enumerate((-part / 2 + .1, -part / 6, part / 6, part / 2 - .1)):
+                deep = back * (1 if k2 % 3 == 0 else rng.uniform(.6, 1))
+                s.box('wall_rose' if (k2 + floor) % 2 else 'wall_green', (x + a, depth / 2 - deep / 2, z + FLOOR / 2), (.16, deep, FLOOR), solid=False)
+            for a in (-4, 0, 4):    # What was left behind
+                s.box('wood', (x + a + rng.uniform(-.8, .8), depth / 2 - 1.1, z + .7), (rng.uniform(.8, 1.9), .7, rng.uniform(.6, 1.9)), solid=False)
+                s.box('felt_red', (x + a + rng.uniform(-1, 1), depth / 2 - 3.0, z + .19), (1.6, 2.2, .05), rng.uniform(-9, 9), solid=False)
+            for a in np.arange(-part / 2 + .5, part / 2, .9):
+                size = rng.uniform(.2, 1.7)
+                s.box('concrete', (x + a, (depth - back) / 2 - 1.2 - back / 2 - 1.2 - size / 2, z + .05), (.9, size, .2), solid=False)
         if n == highest:
             s.box('concrete', (x, 0, top + .1), (part, depth + .5, .3), solid=False)
             s.box('roof_snow', (x, 0, top + .36), (part, depth + .1, .25), solid=False, skip='b')
             s.box('concrete', (x, 0, top + 1.2), (4, 5, 2), solid=False, skip='b')
         else:    # The upper floors are gone: slabs, pieces of walls and bent steel
-            s.box('concrete', (x, 0, top + .1), (part, depth, .3), solid=False)
-            for _ in range(9):
+            for _ in range(9 if open_floors == 0 else 0):
                 a, b = rng.uniform(-part / 2 + 1, part / 2 - 1), rng.choice([-1, 1]) * (depth / 2 - .2)
                 h = rng.uniform(.6, 3.4)
                 s.box('concrete', (x + a, b, top + h / 2), (rng.uniform(.8, 2.4), .35, h), solid=False, skip='b')
-            for _ in range(5):
+            if open_floors == 0:
+                s.box('concrete', (x, 0, top + .1), (part, depth, .3), solid=False)
+            for _ in range(5 if open_floors == 0 else 0):
                 s.box('concrete', (x + rng.uniform(-part / 3, part / 3), rng.uniform(-4, 4), top + .5), (*rng.uniform(1, 4, 2), .3), rng.uniform(0, 90),
                       rng.uniform(-25, 25), solid=False)
             for _ in range(7):
-                s.box('rust', (x + rng.uniform(-part / 2, part / 2), rng.uniform(-6, 6), top + .9), (.07, .07, 2.2), rng.uniform(0, 360), rng.uniform(-40, 40),
+                s.box('rust', (x + rng.uniform(-part / 2, part / 2), rng.uniform(-1.5, 1.5), whole + .9), (.07, .07, 2.2), rng.uniform(0, 360), rng.uniform(-40, 40),
                       solid=False)
         # The entrance, on the south side
         s.box('concrete', (x, -depth / 2 - 1.1, PLINTH + 2.7), (3.4, 2.4, .25))
@@ -491,14 +587,320 @@ def house(name, length, floors, seed):
         s.collide((x, -depth / 2 - 2.9, PLINTH / 2 - .32), (3.4, 2.0, .3), 90, -40)
         s.box('steel', (x, -depth / 2 - .06, PLINTH + 1.15), (1.6, .12, 2.3), solid=False)
         # Balconies
-        for floor in range(1, n):
+        for floor in range(1, n - open_floors):
             for a in (-3.9, 3.9):
                 if rng.uniform() < .82:
                     z = PLINTH + floor * FLOOR
                     s.box('concrete', (x + a, -depth / 2 - .55, z + .02), (2.8, 1.1, .16), solid=False)
                     s.box('panel_white' if rng.uniform() < .4 else 'concrete', (x + a, -depth / 2 - 1.06, z + .58), (2.8, .08, 1.0), solid=False)
-        s.collide((x, 0, top / 2), (part, depth, top))
+                    if rng.uniform() < .3:    # Glazed by its owner
+                        s.box('glass', (x + a, -depth / 2 - .55, z + 1.75), (2.7, 1.02, 1.3), solid=False, skip='bt')
+                        s.box('panel_white', (x + a, -depth / 2 - .55, z + 2.44), (2.85, 1.15, .08), solid=False)
+        s.box('lamp', (x, -depth / 2 - 1.2, PLINTH + 2.54), (.5, .25, .06), solid=False)
+        for a in rng.uniform(-part / 2 + 1, part / 2 - 1, 3 if n - open_floors > 1 else 0):    # Air conditioners
+            s.box('panel_white', (x + a, -depth / 2 - .2, PLINTH + (int(rng.integers(1, max(2, n - open_floors))) + .15) * FLOOR), (.85, .36, .6), solid=False)
+        if n == highest:
+            for a in (-4.2, 4.4):
+                s.box('steel', (x + a, 2, top + 1.4), (.05, .05, 2.4), solid=False)
+                for b in (.2, .6, 1.0):
+                    s.box('steel', (x + a, 2, top + 1.5 + b), (1.1 - b * .5, .04, .04), 30, solid=False)
+        s.collide((x, 0, whole / 2), (part, depth, whole))
+    for end, n in ((-1, floors[0]), (1, floors[-1])):
+        if mosaic and n == highest:
+            s.box('concrete', (end * (length / 2 + .04), 0, PLINTH + n * FLOOR / 2), (.08, depth, n * FLOOR), solid=False)
+            s.sign('mosaic', (end * (length / 2 + .10), 0, PLINTH + n * FLOOR / 2), 9, 12, 90 * end)
     return s
+
+
+def surface(x, y):
+    """The height of the ground between the points of the height map"""
+    a, b = np.clip(x + 512, 0, SIZE - 1.01), np.clip(512 - y, 0, SIZE - 1.01)
+    i, j = int(a), int(b)
+    u, v = a - i, b - j
+    return float((HEIGHT[j, i] * (1 - u) + HEIGHT[j, i + 1] * u) * (1 - v) + (HEIGHT[j + 1, i] * (1 - u) + HEIGHT[j + 1, i + 1] * u) * v)
+
+
+def road(name, line, half, others=(), walk=0.0, marks=True):
+    """Asphalt that follows the ground, in the coordinates of the world. walk: the width of the pavements"""
+    s, rng = Shape(name), np.random.default_rng(len(line))
+    steps = np.cumsum(np.r_[0, np.hypot(*np.diff(line, axis=0).T)])
+    spots = np.stack([np.interp(np.linspace(0, steps[-1], int(steps[-1] / 3) + 1), steps, line[:, k]) for k in (0, 1)], 1)
+    ways = np.gradient(spots, axis=0)
+    ways /= np.hypot(*ways.T)[:, None]
+    across = np.stack([-ways[:, 1], ways[:, 0]], 1)
+    height = np.array([max(surface(*(p + a * k)) for k in np.linspace(-half - walk, half + walk, 7)) for p, a in zip(spots, across)]) + .05
+
+    def strip(material, k, a, b, up, up2=None):
+        at_side = lambda n, d, z: (*(spots[n] + across[n] * d), height[n] + z)
+        z = up if up2 is None else up2
+        s.face(material, [at_side(k, a, up), at_side(k + 1, a, up), at_side(k + 1, b, z), at_side(k, b, z)])
+
+    for k in range(len(spots) - 1):
+        middle = (spots[k] + spots[k + 1]) / 2
+        crossing = any(np.hypot(*(o - middle).T).min() < half + walk + 4.5 for o in others)
+        strip('road_top', k, -half, 0, 0)
+        strip('road_top', k, 0, half, 0)
+        if marks and k % 3 and not crossing:
+            strip('paint', k, -.08, .08, .015)
+        for side in (-1, 1):
+            low, high = sorted((side * half, side * (half + .22)))
+            outer = half + .22
+            if not crossing:
+                strip('concrete', k, low, high, .14)
+                strip('concrete', k, *((half, half, 0, .14) if side > 0 else (-half, -half, .14, 0)))
+                if walk:
+                    strip('road_top', k, *sorted((side * outer, side * (outer + walk))), .13)
+                    outer += walk
+            # Snow lies against the edge, so that nobody sees under the road
+            edge = 0 if crossing else .14
+            strip('roof_snow', k, *((outer, outer + 1.0, edge, -.35) if side > 0 else (-outer - 1.0, -outer, -.35, edge)))
+        if k % 2 == 0:
+            n = min(k + 2, len(spots) - 1)
+            run, angle = hypot(*(spots[n] - spots[k])), degrees(atan2(*(spots[n] - spots[k])[::-1]))
+            tilt = -degrees(atan2(height[n] - height[k], run))
+            center = (*((spots[n] + spots[k]) / 2), (height[n] + height[k]) / 2)
+            s.collide((*center[:2], center[2] - .25), (run + .3, 2 * half + .6, .5), angle, tilt)
+            if walk and not crossing:
+                for side in (-1, 1):
+                    p = np.array(center[:2]) + across[k] * side * (half + .11 + walk / 2)
+                    s.collide((*p, center[2] - .12), (run + .1, walk + .22, .5), angle, tilt)
+    return s
+
+
+def shop(name, length, sign, wall='panel_white'):
+    """One floor with a glass front"""
+    s, depth = Shape(name), 10.0
+    s.box('concrete', (0, 0, -.3), (length + 1, depth + 1, 1.0), solid=False)
+    s.box(wall, (0, .2, 2.3), (length, depth - .4, 4.2), solid=False)
+    s.box('concrete', (0, 0, 4.5), (length + .5, depth + .5, .3), solid=False)
+    s.box('roof_snow', (0, 0, 4.72), (length + .3, depth + .3, .2), solid=False, skip='b')
+    count = int(length // 3)
+    for k in range(count):
+        x = (k - (count - 1) / 2) * length / count
+        door = k == count // 2
+        s.box('glass' if k % 4 != 3 else 'wood', (x, -depth / 2 + .12, 1.75), (length / count - .25, .12, 2.7), solid=False)
+        s.box('steel', (x + length / count / 2, -depth / 2 + .08, 1.75), (.14, .2, 2.9), solid=False)
+        if door:
+            for a in (-.75, 0, .75):
+                s.box('steel', (x + a, -depth / 2 + .02, 1.5), (.08, .1, 2.2), solid=False)
+    s.box('steel', (0, -depth / 2 - .6, 3.25), (length, 1.6, .12), solid=False)
+    s.box('roof_snow', (0, -depth / 2 - .6, 3.36), (length - .1, 1.5, .12), solid=False, skip='b')
+    s.box('steel', (0, -depth / 2 - .1, 3.98), (8.2, .22, 1.1), solid=False)
+    s.text(sign, (0, -depth / 2 - .23, 3.98), 8, 1.0)
+    for x in (-length / 3, length / 4):
+        s.box('panel_white', (x, 1, 5.2), (1.6, 1.1, .9), solid=False)
+    s.collide((0, 0, 2.2), (length, depth, 5))
+    return s
+
+
+def kiosk(k):
+    s = Shape(f'kiosk_{k}')
+    s.box(('container_blue', 'wood')[k], (0, 0, 1.3), (3.2, 2.4, 2.8), solid=False)
+    s.box('glass', (0, -1.2, 1.7), (2.6, .08, 1.1), solid=False)
+    s.box('steel', (0, -1.45, 1.1), (2.8, .5, .06), solid=False)
+    s.box('steel', (0, -.3, 2.75), (3.7, 3.3, .12), solid=False)
+    s.box('roof_snow', (0, -.3, 2.87), (3.6, 3.2, .14), solid=False, skip='b')
+    s.text((2, 0)[k], (0, -1.98, 2.55), 3.4, .42)
+    s.collide((0, 0, 1.4), (3.2, 2.4, 3))
+    return s
+
+
+def bus():
+    """A town bus that never reached its last stop, 11 m long"""
+    s = Shape('bus')
+    s.box('bus_green', (0, 0, .95), (11, 2.5, 1.1), solid=False)
+    s.box('glass', (0, 0, 2.0), (10.9, 2.42, 1.05), solid=False, skip='bt')
+    s.box('panel_white', (0, 0, 2.72), (11, 2.5, .42), solid=False)
+    s.box('roof_snow', (0, 0, 3.0), (10.7, 2.3, .16), solid=False, skip='b')
+    for x in np.arange(-5.4, 5.5, 1.35):
+        s.box('panel_white', (x, 0, 2.0), (.12, 2.52, 1.1), solid=False)
+    for x in (-3.4, .6, 4.4):
+        s.box('steel', (x, -1.24, 1.5), (1.2, .08, 2.1), solid=False)
+    for x in (-3.4, 3.2):
+        for y in (-1.12, 1.12):
+            for a in (0, 45):
+                s.box('steel', (x, y, .48), (.95, .3, .95), 0, a, solid=False)
+    s.text(4, (5.53, 0, 2.72), 2.2, .32, 90)
+    s.collide((0, 0, 1.6), (11, 2.5, 3.1))
+    return s
+
+
+def truck():
+    s = Shape('truck')
+    s.box('steel', (0, 0, .85), (7.4, 1.1, .3), solid=False)
+    s.box('canvas', (-1.1, 0, 2.0), (5, 2.4, 1.9), solid=False)
+    s.box('roof_snow', (-1.1, 0, 3.0), (4.8, 2.2, .14), solid=False, skip='b')
+    s.box('canvas', (2.75, 0, 1.75), (1.9, 2.3, 1.7), solid=False)
+    s.box('glass', (3.0, 0, 2.15), (1.5, 2.34, .65), solid=False, skip='bt')
+    s.box('canvas', (3.95, 0, 1.2), (.7, 2.1, .8), solid=False)
+    for x in (-2.7, -1.5, 2.9):
+        for y in (-1.02, 1.02):
+            for a in (0, 45):
+                s.box('steel', (x, y, .5), (1.0, .32, 1.0), 0, a, solid=False)
+    s.collide((.2, 0, 1.5), (8, 2.4, 3))
+    return s
+
+
+def fence():
+    """Five plates of the concrete fence that stands around everything in these towns, 20 m"""
+    s = Shape('fence')
+    for k in range(5):
+        x = -8 + 4 * k
+        s.box('concrete', (x, 0, 1.2), (3.8, .14, 2.8), solid=False)
+        s.box('concrete', (x - 2, 0, 1.3), (.24, .3, 3.0), solid=False)
+        for i in range(5):
+            for j in range(3):
+                s.box('concrete', (x - 1.44 + .72 * i, -.08, .55 + .8 * j), (.42, .1, .42), 0, 45, solid=False)
+        s.box('roof_snow', (x, 0, 2.63), (3.8, .2, .08), solid=False)
+    s.collide((0, 0, 1.5), (20, .4, 4))
+    return s
+
+
+def barrier():
+    s = Shape('barrier')
+    s.box('concrete', (0, 0, .15), (2.6, .7, .5), solid=False)
+    s.box('concrete', (0, 0, .65), (2.6, .32, .6), solid=False)
+    s.box('warning', (0, 0, .82), (2.62, .34, .12), solid=False)
+    s.collide((0, 0, .4), (2.6, .7, 1.2))
+    return s
+
+
+def road_closed():
+    s = Shape('road_closed')
+    for x in (-1.6, 1.6):
+        s.box('steel', (x, 0, 1.2), (.1, .1, 2.8), solid=False)
+    s.box('steel', (0, .04, 2.1), (4.1, .06, .62), solid=False)
+    s.text(5, (0, 0, 2.1), 4, .5)
+    s.box('warning', (0, -.02, 1.1), (4.4, .08, .22), solid=False)
+    s.collide((0, 0, 1.2), (4.2, .3, 2.6))
+    return s
+
+
+def transformer_booth():
+    s = Shape('booth')
+    s.box('stone', (0, 0, 1.6), (4.4, 3.4, 4.2))
+    s.box('roof_snow', (0, 0, 3.82), (4.7, 3.7, .24), solid=False, skip='b')
+    s.box('steel', (-.9, -1.72, 1.2), (1.3, .08, 2.2), solid=False)
+    s.box('rust', (.9, -1.72, 1.2), (1.3, .08, 2.2), solid=False)
+    s.box('warning', (-.9, -1.78, 1.7), (.4, .03, .4), solid=False)
+    return s
+
+
+def trash():
+    s = Shape('trash')
+    for side, size in ((0, 6), ):
+        s.box('concrete', (0, 1.1, .7), (6, .12, 1.8), solid=False)
+        for x in (-3, 3):
+            s.box('concrete', (x, 0, .7), (.12, 2.2, 1.8), solid=False)
+    for k, x in enumerate((-1.9, 0, 1.9)):
+        s.box(('container_blue', 'rust', 'container_blue')[k], (x, .1, .7), (1.4, 1.1, 1.15), 4 * k - 4, solid=False)
+        s.box('roof_snow', (x, .1, 1.32), (1.3, 1.0, .12), 4 * k - 4, solid=False, skip='b')
+    s.collide((0, .1, .8), (6, 2.2, 1.8))
+    return s
+
+
+def billboard(k):
+    s = Shape(f'billboard_{k}')
+    s.box('steel', (0, 0, 2.6), (.4, .4, 6.2))
+    s.box('steel', (0, 0, 7.2), (8.3, .5, 3.3), solid=False)
+    s.box('panel_white', (0, -.27, 7.2), (8, .04, 3), solid=False)
+    if k == 0:
+        s.box('steel', (0, -.31, 7.2), (7.8, .04, 2.8), solid=False)
+        s.text(6, (0, -.36, 7.5), 7.4, 1.6)
+        s.box('neon', (0, -.36, 6.2), (6.4, .05, .1), solid=False)
+    else:
+        s.sign('mosaic', (-2.6, -.32, 7.2), 2.2, 2.8)
+        s.text(4, (1.3, -.32, 7.2), 5, 1.2)
+    s.box('roof_snow', (0, 0, 8.92), (8.3, .5, .14), solid=False, skip='b')
+    return s
+
+
+def tent():
+    """An army tent, 7 m long"""
+    s = Shape('tent')
+    p = lambda x, y, z: (3.5 * x, 2.4 * y, z)
+    for x in (-1, 1):
+        points = [p(x, -1, -.2), p(x, 1, -.2), p(x, 1, 1.5), p(x, 0, 2.9), p(x, -1, 1.5)]
+        s.face('canvas', points if x > 0 else points[::-1])
+        s.box('steel', (3.52 * x, 0, 1.0), (.04, 1.1, 2.1), solid=False)
+    for y in (-1, 1):
+        wall, roof = [p(-1, y, -.2), p(1, y, -.2), p(1, y, 1.5), p(-1, y, 1.5)], [p(-1.05, y * 1.05, 1.42), p(1.05, y * 1.05, 1.42), p(1.05, 0, 2.95), p(-1.05, 0, 2.95)]
+        s.face('canvas', wall if y < 0 else wall[::-1])
+        s.face('canvas', roof if y < 0 else roof[::-1])
+        s.face('canvas', roof[::-1] if y < 0 else roof)
+        snow = [np.array(q) + (0, 0, .05) for q in (p(-1, y * .75, 1.8), p(1, y * .75, 1.8), p(1, 0, 2.95), p(-1, 0, 2.95))]
+        s.face('roof_snow', snow if y < 0 else snow[::-1])
+    s.collide((0, 0, 1.2), (7, 4.8, 2.8))
+    return s
+
+
+def camp():
+    """Where the people of the outpost live: flags, sandbags, a fire in a barrel, floodlights"""
+    s = Shape('camp')
+    x, y = -8, -6
+    s.lathe('rust', [(-.1, .34), (.85, .34)], 12, (x, y))
+    s.lathe('fire', [(.86, .28), (1.1, .2), (1.5, 0)], 7, (x, y))
+    s.collide((x, y, .5), (.7, .7, 1.1))
+    for k in range(4):
+        a = pi * k / 2 + .5
+        s.box('wood', (x + 2 * cos(a), y + 2 * sin(a), .28), (.5, 1.5, .35), degrees(a), solid=False)
+    # The gate looks to the north, to the street
+    for x in (-5, 5):
+        s.box('steel', (x, 25, 2.6), (.24, .24, 6))
+    s.box('steel', (0, 25, 5.2), (10.4, .16, .2), solid=False)
+    s.box('banner', (0, 25, 4.45), (7, .06, 1.3), solid=False)
+    s.text(7, (0, 25.05, 4.45), 6.8, 1.1, 180)
+    s.text(7, (0, 24.95, 4.45), 6.8, 1.1)
+    for x in (-7.2, 7.2):
+        s.box('steel', (x, 25.4, 3.2), (.09, .09, 7), solid=False)
+        s.box('banner', (x + .75, 25.4, 5.6), (1.4, .04, 2.2), solid=False)
+        s.box('gold', (x + .75, 25.4, 5.75), (.6, .06, .6), 0, 45, solid=False)
+    for x in (-8, 8):
+        for row in range(3):
+            for k in range(6 - row):
+                s.box('sand', (x + (k - (5 - row) / 2) * .62, 26.4, .14 + .24 * row), (.6, .4, .24), (k * 37 + row * 50) % 9 - 4, solid=False)
+        s.collide((x, 26.4, .4), (3.8, .5, .9))
+    for x, y in ((-17, 17), (17, 9), (-8, -20)):
+        s.box('steel', (x, y, 3), (.14, .14, 7))
+        for k in (-.4, .4):
+            s.box('steel', (x + k, y, 6.4), (.6, .3, .45), solid=False)
+            s.box('lamp', (x + k, y - .17, 6.4), (.5, .04, .35), solid=False)
+    return s
+
+
+def furnish_the_town(level, on_ground):
+    """Shops, kiosks, wrecks, fences and road blocks"""
+    p = lambda x, y, up=0.0: on_ground(*at(x, y), up)
+    for name, length, sign, x, y, a, wall in (('shop_food', 30, 0, 345, 352, 0, 'panel_white'), ('shop_cafe', 24, 3, 322, 399, 180, 'wall_rose'),
+                                              ('shop_chemist', 18, 1, 276, 338, 0, 'stone'), ('shop_small', 15, 2, 509, 372, 0, 'panel_white')):
+        place(level, shop(name, length, sign, wall), p(x, y), a)
+    kiosks = [kiosk(0), kiosk(1)]
+    for k, (x, y, a) in enumerate(((236, 345, 0), (243, 345, 0), (362, 392, 180), (452, 366, -20))):
+        place(level, kiosks[k % 2], p(x, y), a, f'kiosk_place_{k + 1}')
+    booth, bins = transformer_booth(), trash()
+    for k, (x, y, a) in enumerate(((200, 262, 90), (388, 288, 0), (556, 282, 0), (300, 270, 180))):
+        place(level, booth, p(x, y), a, f'booth_{k + 1}')
+    for k, (x, y, a) in enumerate(((190, 246, 180), (330, 296, 90), (440, 268, 180), (556, 270, 0), (360, 312, 90))):
+        place(level, bins, p(x, y), a, f'trash_{k + 1}')
+    wreck, lorry, block, closed = bus(), truck(), barrier(), road_closed()
+    for k, (x, y, a) in enumerate(((299, 373.5, -14), (520, 437, 128))):
+        place(level, wreck, p(x, y, .05), a, f'bus_{k + 1}')
+    place(level, lorry, p(400, 383, .05), 164, 'truck_street')
+    for k, (x, y, a) in enumerate(((113, 361, 84), (113, 364, 96), (114, 367, 88), (113, 370, 80), (420, 385, 40), (424, 381, 60), (550, 480, 30), (554, 474, 10),
+                                   (627, 255, 90), (627, 258, 85), (627, 261, 96))):
+        place(level, block, p(x, y, .05), a, f'barrier_{k + 1}')
+    place(level, closed, p(117, 365, .05), 90, 'road_closed_west')
+    wall = fence()
+    for k, x in enumerate(range(98, 690, 20)):
+        if k % 9 != 4:
+            place(level, wall, p(x, 204), 0, f'fence_north_{k + 1}')
+        else:
+            place(level, rubble('rubble_fence', 26, 9, 4.5, 23), p(x, 204), 90 * k, f'rubble_fence_{k + 1}')
+    for k, y in enumerate(range(214, 350, 20)):
+        place(level, wall, p(88, y), 90, f'fence_west_{k + 1}')
+    boards = [billboard(0), billboard(1)]
+    for k, (x, y, a) in enumerate(((255, 386, -55), (470, 372, -35), (430, 402, 120))):
+        place(level, boards[k % 2], p(x, y), a, f'billboard_place_{k + 1}')
 
 
 def viaduct(name, length, broken, ramp=False):
@@ -510,7 +912,25 @@ def viaduct(name, length, broken, ramp=False):
     for side in (-1, 1):
         s.box('concrete', (length / 2, side * (width / 2 - .2), .5), (length, .4, 1.0), skip='b')
         s.box('neon', (length / 2, side * (width / 2 + .03), .35), (length, .08, .18), solid=False)
-    s.box('roof_snow', (length / 2, 0, .04), (length, width - 1, .08), solid=False, skip='b')
+    s.box('road_top', (length / 2, 0, .03), (length, width - .8, .06), solid=False, skip='b')
+    for y, w in ((-5.8, 1.5), (0, .9), (5.7, 1.7)):    # The wind left snow by the walls
+        s.box('roof_snow', (length / 2, y, .07), (length, w, .12), solid=False, skip='b')
+    for x in np.arange(6, length - 4, 9):
+        for y in (-3, 3):
+            s.box('paint', (x, y, .065), (3, .14, .02), solid=False, skip='b')
+    for k, x in enumerate(np.arange(14, length - 5, 29)):
+        side = 1 if k % 2 else -1
+        s.box('steel', (x, side * (width / 2 - .2), 3.8), (.16, .16, 7), solid=False)
+        s.box('steel', (x, side * (width / 2 - 1.2), 7.2), (.1, 2.2, .1), solid=False)
+        s.box('lamp', (x, side * (width / 2 - 2.1), 7.12), (.24, .8, .07), solid=False)
+    if length > 200:
+        for x in (150, 380):    # Signs over the road
+            for side in (-1, 1):
+                s.box('steel', (x, side * (width / 2 + .3), 2.4), (.35, .35, 8), solid=False)
+            s.box('steel', (x, 0, 6.3), (.3, width + 1, .4), solid=False)
+            s.box('steel', (x, 0, 6.3), (.2, 8.2, 2.1), solid=False)
+            s.text(4, (x - .12, 0, 6.3), 8, 1.9, -90)
+            s.text(4, (x + .12, 0, 6.3), 8, 1.9, 90)
     count = max(2, round(length / 29))
     for k in range(count):
         x = length * (k + .5) / count
@@ -555,6 +975,18 @@ def bridge():
         s.collide((0, side * 4.8, .6), (74, .2, 1.2))
         for x in range(-36, 37, 3):
             s.box('steel', (x, side * 4.8, .55), (.1, .1, 1.1), solid=False)
+    for x in (-30, -10, 10, 30):
+        for side in (-1, 1):
+            s.box('steel', (x, side * 4.95, 2.2), (.14, .14, 4.8), solid=False)
+            s.box('lamp', (x, side * 4.95, 4.7), (.36, .36, .4), solid=False)
+    for x in np.arange(-34, 35, 5):
+        s.box('paint', (x, 0, .06), (2.4, .14, .02), solid=False, skip='b')
+    for x in (-1, 1):    # Stone banks, and a pillar with an ornament at every corner
+        s.box('stone', (x * 33.5, 0, -2.6), (7, 10.6, 3.4), solid=False)
+        for side in (-1, 1):
+            s.box('stone', (x * 36.6, side * 5.3, .9), (1.3, 1.3, 3.4))
+            s.box('roof_snow', (x * 36.6, side * 5.3, 2.66), (1.4, 1.4, .14), solid=False)
+            s.box('gold', (x * 36.6, side * 5.3, 1.5), (.7, 1.36, .7), 0, 45, solid=False)
     for x in (-11, 11):
         s.box('concrete', (x, 0, -4), (1.8, 8, 6.2), skip='tb')
     return s
@@ -685,8 +1117,12 @@ def furnish_the_yards(level, on_ground, houses):
     rng = np.random.default_rng(77)
     trees, cars, seat, heap = [bare_tree(k) for k in range(3)], [car('car_paint'), car('car_red')], bench(), snowbank()
     taken = [(*STOP, 9), (*at(250, 300), 11)]
-    walls = [(*at(x + w / 2, y + h / 2), w / 2, h / 2) for x, y, w, h, _ in houses]
-    ways = [line[::2] for line in (STREET, STORY)]
+    walls = [(*at(x + w / 2, y + h / 2), w / 2, h / 2) for x, y, w, h, *_ in houses]
+    walls += [(*at(x, y), w / 2, h / 2) for x, y, w, h in ((345, 352, 32, 14), (322, 399, 26, 14), (276, 338, 20, 14), (509, 372, 17, 14), (236, 345, 4, 4), (243, 345, 4, 4),
+              (362, 392, 4, 4), (452, 366, 5, 5), (200, 262, 5, 5), (388, 288, 5, 5), (556, 282, 5, 5), (300, 270, 5, 5), (190, 246, 7, 5), (330, 296, 5, 7), (440, 268, 7, 5),
+              (556, 270, 7, 5), (360, 312, 5, 7), (255, 386, 4, 4), (470, 372, 4, 4), (430, 402, 4, 4), (263, 410, 52, 24), (640, 330, 8, 24))]
+    from_lanes = lambda p: min(np.hypot(line[:, 0] - p[0], line[:, 1] - p[1]).min() for line in LANES)
+    ways = [line[::2] for line in (STREET, STORY, *LANES)]
 
     def free(x, y, margin, from_way):
         return (all(abs(x - a) > w + margin or abs(y - b) > h + margin for a, b, w, h in walls)
@@ -705,25 +1141,51 @@ def furnish_the_yards(level, on_ground, houses):
         across, angle = np.array([-way[1], way[0]]), degrees(atan2(way[1], way[0]))
         for side in (-1, 1):
             count += 1
-            if rng.uniform() < .62 and np.hypot(*(STREET[n] + side * 6.6 * across - STOP)) > 13:
-                place(level, heap, on_ground(*(STREET[n] + side * 6.3 * across)), angle + rng.uniform(-4, 4) + 180 * (side > 0), f'snowbank_{count}')
+            if rng.uniform() < .62 and np.hypot(*(STREET[n] + side * 6.6 * across - STOP)) > 13 and from_lanes(STREET[n] + side * 8.6 * across) > 7:
+                place(level, heap, on_ground(*(STREET[n] + side * 8.7 * across)), angle + rng.uniform(-4, 4) + 180 * (side > 0), f'snowbank_{count}')
             p = STREET[n] + side * rng.uniform(10.5, 12.5) * across
             if free(*p, 3.5, 9.5):
                 place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'street_tree_{count}')
                 taken.append((*p, 3))
     for k, (x, y, a) in enumerate(((165, 252, 88), (165, 262, 93), (165, 281, 90), (300, 252, 2), (314, 253, 178), (372, 262, 90), (372, 281, 86), (478, 250, 92),
-                                   (545, 262, 4), (572, 262, 176))):
+                                   (545, 262, 4), (572, 262, 176),
+                                   (222, 252, 178), (252, 252, 3), (321, 300, 92), (317, 330, 88), (370, 300, 91), (410, 256, 1), (452, 256, 180), (482, 300, 88), (482, 316, 93),
+                                   (538, 300, 92), (600, 260, 2), (612, 260, 178), (140, 366, 172), (350, 378, 20), (452, 390, -35))):
         p = at(x, y)
-        if free(*p, 2.5, 7):
+        if free(*p, 2.5, 0):
             place(level, cars[k % 2], on_ground(*p), a, f'car_{k + 1}')
             taken.append((*p, 4))
     done = 0
     for _ in range(900):
-        p = at(rng.uniform(100, 660), rng.uniform(190, 420))
-        if done < 60 and free(*p, 4, 9):
+        p = at(rng.uniform(100, 660), rng.uniform(210, 425))
+        if done < 95 and free(*p, 4, 9):
             done += 1
             place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'yard_tree_{done}')
             taken.append((*p, 5))
+    shrub, weeds, done = bush(), [grass_patch(k) for k in range(3)], 0
+    for _ in range(3000):
+        p = at(rng.uniform(95, 660), rng.uniform(212, 428))
+        if done < 210 and free(*p, 2.5, 4.5) and np.hypot(STREET[:, 0] - p[0], STREET[:, 1] - p[1]).min() > 9:
+            done += 1
+            if done % 3 == 0:    # A short hedge that nobody cuts any more
+                a = rng.uniform(0, pi)
+                for k in range(4):
+                    place(level, shrub, on_ground(p[0] + 1.7 * k * cos(a), p[1] + 1.7 * k * sin(a)), 90 * k, f'bush_{done}_{k}')
+            else:
+                place(level, weeds[done % 3 - 1 + (done % 6 > 3)], on_ground(*p), rng.uniform(0, 360), f'yard_grass_{done}')
+            taken.append((*p, 4))
+
+
+def bush():
+    """Bare twigs, 2 m across"""
+    s, rng = Shape('bush'), np.random.default_rng(811)
+    for _ in range(70):
+        turn, lean, h = rng.uniform(0, 2 * pi), rng.uniform(.1, .75), rng.uniform(.8, 1.7)
+        root = np.array([.45 * cos(turn), .45 * sin(turn), -.1]) * (rng.uniform(.1, 1), rng.uniform(.1, 1), 1)
+        tip, side = root + h * np.array([lean * cos(turn), lean * sin(turn), 1]), np.array([-sin(turn), cos(turn), 0]) * .014
+        s.face('bark', [root - side, root + side, tip], light=(0, 0, 1))
+        s.face('bark', [root + side, root - side, tip], light=(0, 0, 1))
+    return s
 
 
 def grass_patch(k):
@@ -799,7 +1261,7 @@ def furnish_the_land(level, on_ground):
     """Groves, bushes of dry grass, reeds, stones and a power line fill the ground between the places"""
     rng = np.random.default_rng(91)
     trees, stones, patches, reed = [bare_tree(k) for k in range(3)], [boulder(k) for k in range(3)], [grass_patch(k) for k in range(3)], reeds()
-    ways = [line[::2] for line in (STREET, STORY, STEPPE_ROAD, POST_PATH)]
+    ways = [line[::2] for line in (STREET, STORY, STEPPE_ROAD, POST_PATH, *LANES)]
     from_way = lambda p: min(np.hypot(line[:, 0] - p[0], line[:, 1] - p[1]).min() for line in ways)
     from_river = lambda p: np.hypot(RIVER[:, 0] - p[0], RIVER[:, 1] - p[1]).min()
     places = [(*OUTPOST, 32), (*YURTS, 30), (*CIRCLE, 26), (*RIFT, 56), (*POST, 34), (*BREAK, 24), (*BRIDGE, 26)]
@@ -859,8 +1321,8 @@ def furnish_the_land(level, on_ground):
 
 def outpost():
     s, rng = Shape('outpost'), np.random.default_rng(5)
-    for x, y, a, color, up in ((-22, 8, 90, 'container_blue', 0), (-22, -8, 90, 'container_red', 0), (-22, 0, 90, 'container_blue', 2.6), (4, 21, 8, 'container_red', 0),
-                               (-10, 22, -4, 'container_blue', 0), (24, 14, 70, 'container_blue', 0), (22, -20, 40, 'container_red', 0)):
+    for x, y, a, color, up in ((-22, 8, 90, 'container_blue', 0), (-22, -8, 90, 'container_red', 0), (-22, 0, 90, 'container_blue', 2.6), (14, 21, 8, 'container_red', 0),
+                               (-15, 22, -4, 'container_blue', 0), (24, 14, 70, 'container_blue', 0), (22, -20, 40, 'container_red', 0)):
         s.box(color, (x, y, 1.3 + up), (12.2 if up == 0 else 6.1, 2.44, 2.6), a)
         s.box('roof_snow', (x, y, 2.66 + up), (12 if up == 0 else 6, 2.3, .14), a, solid=False, skip='b')
         if up == 0:
@@ -1118,27 +1580,49 @@ def make_level():
     place(level, bus_stop(), (STOP[0], STOP[1], floor - .15))
 
     on_ground = lambda x, y, up=0.0: (x, y, height_at(x, y) + up)
-    houses = [(120, 215, 70, 28, (9, 9, 9, 9, 9, 9)), (120, 262, 28, 70, (5, 5, 5, 5, 5, 5)), (215, 215, 80, 28, (9, 9, 9, 6, 4, 9)), (330, 215, 28, 70, (5, 5, 3, 5, 5, 5)),
-              (385, 222, 76, 28, (9, 9, 9, 9, 7, 9)), (400, 300, 62, 28, (5, 2, 5, 5, 5)), (495, 215, 28, 66, (9, 9, 9, 9, 9)), (560, 225, 70, 28, (5, 5, 5, 3, 2, 5))]
-    for k, (x, y, w, h, floors) in enumerate(houses):
-        length = 12.0 * len(floors) if max(w, h) >= 12 * len(floors) else 12.0 * (max(w, h) // 12)
+    # x, y, width and height on the map, floors, the way its entrances look, walls
+    houses = [(120, 215, 70, 28, (9, 9, 9, 9, 9), 0, 'facade'), (120, 262, 28, 70, (5, 5, 5, 5, 5), 90, 'facade_ochre'),
+              (215, 215, 80, 28, (9, 9, 9, 6, 4, 9), 0, 'facade_blue'), (330, 215, 28, 70, (5, 5, 3, 5, 5), 90, 'facade'),
+              (385, 222, 76, 28, (9, 9, 9, 9, 7, 9), 0, 'facade_ochre'), (400, 300, 62, 28, (5, 2, 5, 5, 5), 0, 'facade_blue'),
+              (495, 215, 28, 66, (9, 9, 9, 9, 9), 90, 'facade'), (560, 225, 70, 28, (5, 5, 5, 3, 2), 0, 'facade_ochre'),
+              (363, 398, 64, 22, (5, 5, 3, 5, 5), 180, 'facade_ochre'), (580, 304, 22, 76, (9, 9, 9, 6, 9, 9), -90, 'facade_blue'),
+              (536, 392, 64, 20, (5, 5, 5, 5, 4), 0, 'facade'), (266, 296, 38, 20, (2, 2, 2), 0, 'facade_blue')]
+    for k, (x, y, w, h, floors, angle, walls) in enumerate(houses):
+        length = 12.0 * len(floors)
         c = at(x + w / 2, y + h / 2)
-        place(level, house(f'house_{k + 1}', length, floors[:int(length // 12)], 400 + k), on_ground(*c), 0 if w > h else 90)
+        place(level, house(f'house_{k + 1}', length, floors, 400 + k, walls, k % 2 == 0), on_ground(*c), angle)
         if min(floors) < max(floors):
-            low = int(np.argmin(floors[:int(length // 12)]))
-            a = -length / 2 + 12 * (low + .5)
-            spot = c + (np.array([a, -13]) if w > h else np.array([13, a]))
+            a, turn = -length / 2 + 12 * (int(np.argmin(floors)) + .5), radians(angle)
+            spot = c + np.array([a * cos(turn) + 13 * sin(turn), a * sin(turn) - 13 * cos(turn)])
             place(level, rubble('rubble_house', 18, 6, 2.6, 21), on_ground(*spot), 40 * k, f'rubble_{k + 1}')
 
+    place(level, road('street', STREET, 5, LANES, 2.0), (0, 0, 0))
+    for k, line in enumerate(LANES):
+        place(level, road(f'lane_{k + 1}', line, 4.5 if k == 3 else 3.0, [STREET, *(o for o in LANES if o is not line)], marks=k == 3), (0, 0, -.02 - .01 * k))
+    furnish_the_town(level, on_ground)
     furnish_the_yards(level, on_ground, houses)
     furnish_the_land(level, on_ground)
 
     top = 4.6 + 9
     place(level, viaduct('viaduct_west', 522, (1,)), (*at(88, 440), top))
     place(level, viaduct('viaduct_east', 110, (0,), True), (*at(690, 440), height_at(*at(842, 440)) + 9))
+    on_deck = lambda x, y=0.0: (at(88 + x, 440)[0], at(0, 440)[1] + y, top + .06)
+    wrecks = car('car_paint'), car('car_red')
+    for k, (x, y, a) in enumerate(((60, 3, 5), (190, -3.4, 172), (215, 3, 24), (330, -3, 180), (402, 2.6, 8), (440, 3.2, -14), (468, -2.8, 200), (488, 1.2, 60))):
+        place(level, wrecks[k % 2], on_deck(x, y), a, f'car_deck_{k + 1}')
+    place(level, bus(), on_deck(500, -3), 12, 'bus_deck')
     place(level, rubble('rubble_break', 34, 17, 7.5, 22), on_ground(*BREAK))
     place(level, bridge(), (BRIDGE[0], BRIDGE[1], BRIDGE_TOP), degrees(BRIDGE_ANGLE))
     place(level, outpost(), on_ground(*OUTPOST))
+    place(level, camp(), on_ground(*OUTPOST))
+    for k, (x, y, a) in enumerate(((-12, 11, 10), (-13, 3, -6), (11, 12, 80))):
+        place(level, tent(), on_ground(OUTPOST[0] + x, OUTPOST[1] + y), a, f'tent_{k + 1}')
+    along, over = np.array([cos(BRIDGE_ANGLE), sin(BRIDGE_ANGLE)]), np.array([-sin(BRIDGE_ANGLE), cos(BRIDGE_ANGLE)])
+    on_bridge = lambda x, y: (*(BRIDGE + along * x + over * y), BRIDGE_TOP + .05)
+    place(level, truck(), on_bridge(6, 2.7), degrees(BRIDGE_ANGLE) + 7, 'truck_bridge')
+    place(level, wrecks[1], on_bridge(-14, -2.9), degrees(BRIDGE_ANGLE) - 12, 'car_bridge')
+    for k, (x, y, a) in enumerate(((-22, 2.8, 84), (-1, -3, 96), (18, -2.6, 80), (26, 2.9, 95))):
+        place(level, barrier(), on_bridge(x, y), degrees(BRIDGE_ANGLE) + a, f'barrier_bridge_{k + 1}')
     felt = yurt()
     for k in range(5):
         a = radians(72 * k + 20)
@@ -1155,7 +1639,7 @@ def make_level():
         way = STREET[n + 1] - STREET[n]
         way /= np.hypot(*way)
         side = 1 if k % 2 else -1
-        p = STREET[n] + side * 7.4 * np.array([-way[1], way[0]])
+        p = STREET[n] + side * 7.7 * np.array([-way[1], way[0]])
         place(level, post, on_ground(*p), degrees(atan2(way[1], way[0])) - 90 * side, f'lamp_{k + 1}')
 
     # Nobody walks off the edge of the world
@@ -1210,6 +1694,10 @@ if __name__ == '__main__':
     make_macro_color()
     make_ground()
     make_facade()
+    make_facade('facade_ochre', (.62, .42, .29), (.74, .66, .54), 311)
+    make_facade('facade_blue', (.70, .70, .67), (.24, .45, .56), 313)
+    make_signs()
+    make_mosaic()
     make_building_materials()
     make_far_facade()
     write_material('road_top', {'roughness.factor': 0.85, 'uv.tileU': 1 / 6, 'uv.tileV': 1 / 6}, {'baseColor': 'road_basecolor.png', 'normal': 'road_normal.png'})
