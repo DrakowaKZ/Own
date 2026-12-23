@@ -15,7 +15,7 @@
             1.0,
             1.0
         ],
-        "emissive.intensity": 5.0,
+        "emissive.intensity": 2.5,
         "roughness.factor": 0.4
     }
 }

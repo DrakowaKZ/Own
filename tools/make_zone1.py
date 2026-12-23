@@ -162,7 +162,7 @@ def make_masks():
     snow = np.maximum(snow, 0.8 * (1 - smooth(20, 27, river)))    # Snow stays longer by the river
     rift = np.hypot(X - RIFT[0], Y - RIFT[1]) + 9 * fbm(16, 91, 3)
     rock = np.maximum(smooth(0.42, 0.70, slope), 1 - smooth(48, 72, rift))
-    street = 1 - smooth(4.0, 5.2, distance(STREET) + 0.8 * fbm(6, 95, 2))
+    street = 1 - smooth(4.8, 5.8, distance(STREET) + 0.8 * fbm(6, 95, 2))
     trail = 1 - smooth(2.6, 4.4, np.minimum(distance(STEPPE_ROAD), distance(POST_PATH) + 1.4) + 1.2 * fbm(7, 97, 2))
     yards = (1 - smooth(26, 34, np.hypot(X - OUTPOST[0], Y - OUTPOST[1]) + 4 * fbm(12, 99, 2)))
     street = np.maximum(street, 0.9 * yards)
@@ -256,7 +256,7 @@ def make_ground():
     grain = noise(2, 241, **t)
     cracks = np.exp(-(fbm(120, 243, 4, **t) / 0.012) ** 2)
     snow = smooth(0.25, 0.75, fbm(150, 247, 4, **t))
-    rgb = tint(COLORS['road'], 0.16 * grain, -0.5 * cracks) * (1 - 0.75 * snow[..., None]) + 0.75 * snow[..., None] * np.array(COLORS['snow'])
+    rgb = tint(COLORS['road'], 0.16 * grain, -0.5 * cracks) * (1 - 0.4 * snow[..., None]) + 0.4 * snow[..., None] * np.array(COLORS['snow'])
     ground('road', 0.10 * grain - 0.5 * cracks + 0.3 * snow, rgb, 1.8, 0.85, 6, 0.25)
 
     h = fbm(90, 251, 5, **t)
@@ -314,6 +314,22 @@ def make_facade():
                     'emissive': 'facade_emissive.png'})
 
 
+def make_far_facade():
+    """8 windows by 8 floors of a glass tower, 24 x 24 m"""
+    n, cell = 512, 64
+    rgb, glow, rng = np.full((n, n, 3), (.43, .48, .55)), np.zeros((n, n, 3)), np.random.default_rng(331)
+    for y in range(0, n, cell):
+        for x in range(0, n, cell):
+            box = np.s_[y + 14:y + 54, x + 5:x + 59]
+            rgb[box] = np.array([.13, .19, .27]) * rng.uniform(.75, 1.5)
+            if rng.uniform() < .10:
+                glow[box] = (1.0, .66, .32)
+    save_rgb('far_facade_basecolor.png', rgb)
+    save_rgb('far_facade_emissive.png', glow)
+    write_material('far_facade', {'roughness.factor': 0.5, 'emissive.enable': True, 'emissive.intensity': 1.0, 'emissive.color': [1.0, 1.0, 1.0, 1.0]},
+                   {'baseColor': 'far_facade_basecolor.png', 'emissive': 'far_facade_emissive.png'})
+
+
 def make_building_materials():
     n = 512
     t = dict(size=n, extent=n, tile=True)
@@ -331,10 +347,12 @@ def make_building_materials():
     for name, color, metal, rough in (
             ('steel', [.10, .11, .13], 0.9, 0.45), ('rust', [.33, .13, .07], 0.3, 0.8), ('container_blue', [.06, .17, .30], 0.2, 0.6),
             ('container_red', [.38, .07, .05], 0.2, 0.6), ('panel_white', [.80, .82, .85], 0.1, 0.35), ('wood', [.26, .15, .08], 0.0, 0.8),
-            ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3),
+            ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('bark', [.17, .13, .11], 0.0, 0.95),
+            ('birch', [.70, .68, .64], 0.0, 0.85), ('car_paint', [.22, .27, .32], 0.3, 0.5), ('car_red', [.33, .06, .05], 0.3, 0.5), ('glass', [.04, .06, .08], 0.0, 0.15),
+            ('play_yellow', [.75, .48, .06], 0.0, 0.6), ('play_blue', [.07, .25, .50], 0.0, 0.6),
             ('far_town', [.34, .40, .50], 0.0, 1.0), ('far_ground', [.62, .62, .58], 0.0, 1.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'metallic.factor': metal, 'roughness.factor': rough}, {})
-    for name, color, power in (('neon', [.10, .85, 1.0], 5.0), ('rift_crystal', [.42, .10, 1.0], 3.5), ('lamp', [1.0, .72, .40], 5.0)):
+    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('rift_crystal', [.42, .10, 1.0], 3.5), ('lamp', [1.0, .72, .40], 5.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'emissive.enable': True, 'emissive.color': [*color, 1.0], 'emissive.intensity': power,
                               'roughness.factor': 0.4}, {})
 
@@ -561,6 +579,149 @@ def lamp_post():
     return s
 
 
+def bare_tree(k):
+    """A winter tree: a trunk and three orders of branches, each a thin prism"""
+    s, rng = Shape(f'tree_{k}'), np.random.default_rng(700 + k)
+    bark = 'birch' if k == 2 else 'bark'
+
+    def branch(base, way, length, radius, order):
+        tip = base + way * length
+        a = np.cross(way, (0, 0, 1) if abs(way[2]) < .9 else (1, 0, 0))
+        a /= np.linalg.norm(a)
+        b, sides = np.cross(way, a), 6 if order == 0 else 3
+        ring = lambda p, r: [p + r * (a * cos(2 * pi * j / sides) + b * sin(2 * pi * j / sides)) for j in range(sides)]
+        low, high = ring(base, radius), ring(tip, radius * (.35 if order else .12))
+        for j in range(sides):
+            i = (j + 1) % sides
+            s.face(bark if order == 0 else 'bark', [low[j], low[i], high[i], high[j]])
+        if order == 3:
+            return
+        for j in range((9, 4, 3)[order]):
+            along = rng.uniform(.35, .98) if order == 0 else rng.uniform(.3, 1)
+            turn = rng.uniform(0, 2 * pi)
+            new = way * rng.uniform(.6, 1.1) + (a * cos(turn) + b * sin(turn)) * rng.uniform(.55, .95) + np.array([0, 0, .25])
+            branch(base + way * length * along, new / np.linalg.norm(new), length * rng.uniform(.30, .48) * (1.25 - along * .5), radius * .42, order + 1)
+
+    height = (7.5, 9.0, 8.5)[k]
+    branch(np.array([0, 0, -.4]), np.array([.03, .02, 1.0]), height, .20, 0)
+    s.collide((0, 0, 2), (.4, .4, 5))
+    return s
+
+
+def car(color):
+    """An old sedan under the snow, 4.3 m long"""
+    s = Shape(f'car_{color}')
+    s.box(color, (0, 0, .62), (4.3, 1.7, .58), solid=False)
+    s.box('glass', (-.15, 0, 1.12), (2.0, 1.5, .46), solid=False, skip='bt')
+    s.box(color, (-.15, 0, 1.37), (1.9, 1.52, .06), solid=False)
+    for x, z, length, width in ((-.15, 1.47, 1.85, 1.45), (1.5, .97, 1.2, 1.55), (-1.68, .97, .9, 1.55)):
+        s.box('roof_snow', (x, 0, z), (length, width, .14), solid=False, skip='b')
+    for x in (-1.35, 1.35):
+        for y in (-.8, .8):
+            s.box('steel', (x, y, .31), (.62, .2, .62), solid=False)
+            s.box('steel', (x, y, .31), (.62, .19, .62), 0, 45, solid=False)
+    s.collide((0, 0, .75), (4.3, 1.7, 1.5))
+    return s
+
+
+def playground():
+    s = Shape('playground')
+    for x in (-5.5, -2.5):    # Swings
+        for y in (-1.1, 1.1):
+            s.box('play_blue', (x, y / 2, 1.2), (.1, .1, 2.6), 90, 25 if y < 0 else -25, solid=False)
+    s.box('play_blue', (-4, 0, 2.35), (3.2, .1, .1), solid=False)
+    for x in (-4.7, -3.3):
+        for a in (-.22, .22):
+            s.box('steel', (x + a, 0, 1.45), (.03, .03, 1.8), solid=False)
+        s.box('wood', (x, 0, .55), (.55, .25, .06), solid=False)
+    s.collide((-4, 0, 1.2), (3.3, .5, 2.4))
+    for x in (2.2, 3.6):    # A slide with a roof
+        for y in (-.7, .7):
+            s.box('play_yellow', (x, y, 1.4), (.12, .12, 3.4), solid=False)
+    s.box('wood', (2.9, 0, 1.5), (1.5, 1.5, .1))
+    s.box('play_blue', (2.9, -.4, 3.15), (1.7, 1.05, .08), 90, 0, solid=False)
+    s.box('roof_snow', (2.9, 0, 3.22), (1.8, 1.7, .12), solid=False)
+    s.box('steel', (4.9, 0, .8), (3.0, .7, .06), 0, 30)
+    for k in range(5):
+        s.box('play_yellow', (1.95 - (4 - k) * .12, 0, .25 + k * .28), (.08, .7, .06), solid=False)
+    for a in range(4):    # A sandbox full of snow
+        s.box('wood', (0 + 1.5 * cos(pi * a / 2), -5 + 1.5 * sin(pi * a / 2), .15), (.12, 3.1, .5), 90 * a, solid=False)
+    s.box('roof_snow', (0, -5, .12), (2.9, 2.9, .4), solid=False, skip='b')
+    return s
+
+
+def bench():
+    s = Shape('bench')
+    s.box('wood', (0, 0, .48), (1.8, .45, .07), solid=False)
+    s.box('wood', (0, .24, .85), (1.8, .06, .4), solid=False)
+    s.box('roof_snow', (0, 0, .55), (1.7, .4, .08), solid=False, skip='b')
+    for x in (-.7, .7):
+        s.box('concrete', (x, .02, .2), (.12, .45, .6), solid=False)
+    s.collide((0, .05, .4), (1.8, .5, .9))
+    return s
+
+
+def snowbank():
+    """What the last snow plough pushed off the road, 9 m long"""
+    s, rng = Shape('snowbank'), np.random.default_rng(61)
+    points = np.zeros((13, 6, 3))
+    for i in range(13):
+        end = sin(pi * i / 12) ** .5
+        top = end * rng.uniform(.45, .8)
+        for j in range(6):
+            points[i, j] = (-4.5 + .75 * i, (-1.1 + .44 * j) * (.5 + .5 * end) + rng.uniform(-.06, .06), -.15 + top * sin(pi * j / 5) ** 1.3)
+    for i in range(12):
+        for j in range(5):
+            s.face('roof_snow', [points[i, j], points[i + 1, j], points[i + 1, j + 1], points[i, j + 1]])
+    return s
+
+
+def furnish_the_yards(level, on_ground, houses):
+    """Trees, cars, benches, a playground and heaps of snow between the houses and along the street"""
+    rng = np.random.default_rng(77)
+    trees, cars, seat, heap = [bare_tree(k) for k in range(3)], [car('car_paint'), car('car_red')], bench(), snowbank()
+    taken = [(*STOP, 9), (*at(250, 300), 11)]
+    walls = [(*at(x + w / 2, y + h / 2), w / 2, h / 2) for x, y, w, h, _ in houses]
+    ways = [line[::2] for line in (STREET, STORY)]
+
+    def free(x, y, margin, from_way):
+        return (all(abs(x - a) > w + margin or abs(y - b) > h + margin for a, b, w, h in walls)
+                and all(np.hypot(line[:, 0] - x, line[:, 1] - y).min() > from_way for line in ways)
+                and all(hypot(x - a, y - b) > r + margin / 2 for a, b, r in taken))
+
+    place(level, playground(), on_ground(*at(250, 300)), 20)
+    for k in range(4):
+        x, y = at(250, 300) + 9.5 * np.array([cos(1.57 * k + .6), sin(1.57 * k + .6)])
+        place(level, seat, on_ground(x, y), degrees(1.57 * k + .6) - 90, f'bench_{k + 1}')
+    steps, side, count = np.cumsum(np.r_[0, np.hypot(*np.diff(STREET, axis=0).T)]), 1, 0
+    for d in np.arange(8, steps[-1] - 45, 9.5):
+        n = int(np.searchsorted(steps, d))
+        way = STREET[n + 1] - STREET[n]
+        way /= np.hypot(*way)
+        across, angle = np.array([-way[1], way[0]]), degrees(atan2(way[1], way[0]))
+        for side in (-1, 1):
+            count += 1
+            if rng.uniform() < .62 and np.hypot(*(STREET[n] + side * 6.6 * across - STOP)) > 13:
+                place(level, heap, on_ground(*(STREET[n] + side * 6.3 * across)), angle + rng.uniform(-4, 4) + 180 * (side > 0), f'snowbank_{count}')
+            p = STREET[n] + side * rng.uniform(10.5, 12.5) * across
+            if free(*p, 3.5, 9.5):
+                place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'street_tree_{count}')
+                taken.append((*p, 3))
+    for k, (x, y, a) in enumerate(((165, 252, 88), (165, 262, 93), (165, 281, 90), (300, 252, 2), (314, 253, 178), (372, 262, 90), (372, 281, 86), (478, 250, 92),
+                                   (545, 262, 4), (572, 262, 176))):
+        p = at(x, y)
+        if free(*p, 2.5, 7):
+            place(level, cars[k % 2], on_ground(*p), a, f'car_{k + 1}')
+            taken.append((*p, 4))
+    done = 0
+    for _ in range(900):
+        p = at(rng.uniform(100, 660), rng.uniform(190, 420))
+        if done < 60 and free(*p, 4, 9):
+            done += 1
+            place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'yard_tree_{done}')
+            taken.append((*p, 5))
+
+
 def outpost():
     s, rng = Shape('outpost'), np.random.default_rng(5)
     for x, y, a, color, up in ((-22, 8, 90, 'container_blue', 0), (-22, -8, 90, 'container_red', 0), (-22, 0, 90, 'container_blue', 2.6), (4, 21, 8, 'container_red', 0),
@@ -662,14 +823,18 @@ def far_town():
         if abs(x + 330) < 50 or abs(x - 245) < 110:
             continue
         h = rng.uniform(30, 125)
-        s.box('far_town', (x + rng.uniform(-9, 9), rng.uniform(0, 240), h / 2), (rng.uniform(18, 32), rng.uniform(16, 26), h), rng.uniform(-8, 8), solid=False, skip='b')
-        if rng.uniform() < .4:
-            s.box('neon', (x, -14, h * .8), (1.2, .5, h * .3), solid=False)
+        spot, size, a = np.array([x + rng.uniform(-9, 9), rng.uniform(0, 240)]), (rng.uniform(18, 32), rng.uniform(16, 26), h), rng.uniform(-8, 8)
+        s.box('far_facade', (*spot, h / 2), size, a, solid=False, skip='bt', uv_scale=24)
+        s.box('far_town', (*spot, h + .3), (size[0] + .8, size[1] + .8, .6), a, solid=False)
+        s.box('far_town', (*spot, h + 2), (size[0] * .4, size[1] * .4, 4), a, solid=False, skip='b')
+        if rng.uniform() < .4:    # A bright strip on the wall that looks at the zone
+            front = spot + size[1] / 2 * np.array([sin(radians(a)), -cos(radians(a))])
+            s.box('neon', (*front, h * .75), (1.2, .5, h * .4), a, solid=False)
     # A tower with a golden ball and a big tent: our own towers, only close in spirit to the real ones
     s.lathe('panel_white', [(0, 16), (30, 5), (70, 4), (92, 13), (100, 15)], 14, (-330, 40))
     s.lathe('gold', [(92, 4), (96, 9), (104, 12.5), (112, 9), (117, 0)], 18, (-330, 40))
     s.lathe('panel_white', [(0, 82), (14, 66), (45, 30), (85, 10), (125, 0)], 20, (245, 90))
-    s.box('neon', (245, 90, 128), (1.5, 1.5, 18), solid=False)
+    s.box('steel', (245, 90, 133), (1.2, 1.2, 18), solid=False)
     s.box('far_ground', (0, -560, -2.0), (9000, 9000, 1), solid=False, skip='bewns')
     return s
 
@@ -830,6 +995,8 @@ def make_level():
             spot = c + (np.array([a, -13]) if w > h else np.array([13, a]))
             place(level, rubble('rubble_house', 18, 6, 2.6, 21), on_ground(*spot), 40 * k, f'rubble_{k + 1}')
 
+    furnish_the_yards(level, on_ground, houses)
+
     top = 4.6 + 9
     place(level, viaduct('viaduct_west', 522, (1,)), (*at(88, 440), top))
     place(level, viaduct('viaduct_east', 110, (0,), True), (*at(690, 440), height_at(*at(842, 440)) + 9))
@@ -852,7 +1019,7 @@ def make_level():
         way = STREET[n + 1] - STREET[n]
         way /= np.hypot(*way)
         side = 1 if k % 2 else -1
-        p = STREET[n] + side * 6.5 * np.array([-way[1], way[0]])
+        p = STREET[n] + side * 7.4 * np.array([-way[1], way[0]])
         place(level, post, on_ground(*p), degrees(atan2(way[1], way[0])) - 90 * side, f'lamp_{k + 1}')
 
     # Nobody walks off the edge of the world
@@ -908,6 +1075,7 @@ if __name__ == '__main__':
     make_ground()
     make_facade()
     make_building_materials()
+    make_far_facade()
     write_material('road_top', {'roughness.factor': 0.85, 'uv.tileU': 1 / 6, 'uv.tileV': 1 / 6}, {'baseColor': 'road_basecolor.png', 'normal': 'road_normal.png'})
     make_level()
     unique = sorted({json.dumps(r) for r in REFERENCES})
