@@ -1,0 +1,20 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.6,
+        "uv.tileU": 1.2,
+        "uv.tileV": 1.2,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 2.2,
+        "baseColor.textureMap": "./shadow_hide_basecolor.png",
+        "normal.textureMap": "./shadow_hide_normal.png",
+        "emissive.textureMap": "./shadow_hide_emissive.png"
+    }
+}

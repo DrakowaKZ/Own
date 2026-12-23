@@ -9,7 +9,8 @@
 
 #include <Source/Components/AttachPlayerWeaponComponent.h>
 #include <Source/Components/NetworkAnimationComponent.h>
-#include <Source/Components/NetworkMatchComponent.h>
+#include <Source/Components/Powers/PlayerPowersComponent.h>
+#include <Source/MatchRules.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
 #include <Multiplayer/Components/NetBindComponent.h>
@@ -46,6 +47,7 @@ namespace MultiplayerSample
     {
 #if AZ_TRAIT_CLIENT
         m_visuals.Activate(GetEntityId());
+        AZ::TickBus::Handler::BusConnect();
         if (IsNetEntityRoleAutonomous())
         {
             m_hud.Create();
@@ -56,6 +58,7 @@ namespace MultiplayerSample
     void PlayerArsenalComponent::OnDeactivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
     {
 #if AZ_TRAIT_CLIENT
+        AZ::TickBus::Handler::BusDisconnect();
         m_hud.Destroy();
         m_visuals.Deactivate();
 #endif
@@ -72,6 +75,32 @@ namespace MultiplayerSample
     }
 
 #if AZ_TRAIT_CLIENT
+    void PlayerArsenalComponent::OnAnimated(float deltaTime)
+    {
+        m_isAnimated = true;
+        m_animatedSeconds = deltaTime;
+    }
+
+    void PlayerArsenalComponent::OnTick(float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
+    {
+        if (auto* controller = NetworkPlayerMovementComponentController::FindAutonomous(*GetEntity()))
+        {
+            controller->UpdateSmoothView(deltaTime);
+        }
+        if (m_isAnimated)
+        {
+            m_isAnimated = false;
+            UpdateVisuals(m_animatedSeconds);
+        }
+    }
+
+    int PlayerArsenalComponent::GetTickOrder()
+    {
+        // The event scheduler moves the player at TICK_ATTACHMENT, which is after the animations. A weapon placed before that
+        // would stay behind the hand for one frame out of every few.
+        return AZ::TICK_ATTACHMENT + 1;
+    }
+
     void PlayerArsenalComponent::UpdateVisuals(float deltaTime)
     {
         ArsenalVisuals::Movement movement;
@@ -97,6 +126,12 @@ namespace MultiplayerSample
         if (const auto* camera = GetEntity()->FindComponent<NetworkSimplePlayerCameraComponent>())
         {
             movement.m_aimPitch = camera->GetAimAngles().GetX();
+        }
+
+        if (const auto* controller = NetworkPlayerMovementComponentController::FindAutonomous(*GetEntity()))
+        {
+            movement.m_offset = controller->GetSmoothView().m_offset;
+            movement.m_yawOffset = controller->GetSmoothView().m_yaw;
         }
 
         m_visuals.Update(GetWeapon(), movement, deltaTime);
@@ -232,8 +267,7 @@ namespace MultiplayerSample
         // Inputs for your own component always exist
         auto* arsenalInput = input.FindComponentInput<PlayerArsenalComponentNetworkInput>();
 
-        const INetworkMatch* networkMatch = AZ::Interface<INetworkMatch>::Get();
-        const bool canAct = networkMatch && (networkMatch->PlayerActionsAllowed() == AllowedPlayerActions::All);
+        const bool canAct = GetAllowedPlayerActions() == AllowedPlayerActions::All;
         arsenalInput->m_wantedWeapon = static_cast<uint8_t>(m_wantedWeapon);
         arsenalInput->m_attackPressed = canAct && m_attackPressed;
         arsenalInput->m_attackHeld = canAct && m_attackHeld;
@@ -243,6 +277,15 @@ namespace MultiplayerSample
     void PlayerArsenalComponentController::ProcessInput(Multiplayer::NetworkInput& input, float deltaTime)
     {
         const auto* arsenalInput = input.FindComponentInput<PlayerArsenalComponentNetworkInput>();
+
+        const auto* powers = GetEntity()->FindComponent<PlayerPowersComponent>();
+        if (powers != nullptr && powers->IsDown())
+        {
+            SetIsAttacking(false);
+            SetIsAttackQueued(false);
+            SetComboSecondsLeft(0.0f);
+            return;
+        }
 
         if (GetIsAttacking())
         {

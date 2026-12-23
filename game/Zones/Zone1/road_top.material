@@ -1,0 +1,13 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "uv.tileU": 0.09090909090909091,
+        "uv.tileV": 0.09090909090909091,
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./scan_road_basecolor.jpg",
+        "normal.textureMap": "./scan_road_normal.jpg",
+        "roughness.textureMap": "./scan_road_roughness.jpg"
+    }
+}

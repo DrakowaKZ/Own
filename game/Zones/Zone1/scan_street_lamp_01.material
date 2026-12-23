@@ -1,0 +1,12 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./scan_street_lamp_01_basecolor.jpg",
+        "normal.textureMap": "./scan_street_lamp_01_normal.jpg",
+        "roughness.textureMap": "./scan_street_lamp_01_roughness.jpg",
+        "metallic.textureMap": "./scan_street_lamp_01_metallic.jpg"
+    }
+}

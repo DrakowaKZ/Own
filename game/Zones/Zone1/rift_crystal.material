@@ -1,0 +1,22 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "baseColor.color": [
+            0.22,
+            0.06,
+            0.42,
+            1.0
+        ],
+        "roughness.factor": 0.18,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 3.4,
+        "emissive.textureMap": "./rift_crystal_emissive.png"
+    }
+}

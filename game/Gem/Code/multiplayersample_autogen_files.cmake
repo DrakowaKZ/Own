@@ -17,6 +17,7 @@ set(FILES
     # Scripting samples
     Source/AutoGen/ScriptingPlayerMovementComponent.AutoComponent.xml
 
+    Source/AutoGen/EnemyComponent.AutoComponent.xml
     Source/AutoGen/EnergyBallComponent.AutoComponent.xml
     Source/AutoGen/EnergyCannonComponent.AutoComponent.xml
     Source/AutoGen/GameplayEffectsComponent.AutoComponent.xml

@@ -7,6 +7,7 @@
 
 #include <Source/Powers/PowerHits.h>
 
+#include <Source/Components/Enemies/EnemyComponent.h>
 #include <Source/Components/NetworkHealthComponent.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/Powers/PlayerPowersComponent.h>
@@ -123,6 +124,11 @@ namespace MultiplayerSample
         const bool isSlash = power.m_kind == PowerKind::Slash;
         const float minCosine = AZ::Cos(AZ::DegToRad(power.m_halfAngle));
 
+        AZ::Entity* attacker = nullptr;
+        AZ::ComponentApplicationBus::BroadcastResult(attacker, &AZ::ComponentApplicationBus::Events::FindEntity, attackerId);
+        auto* enemyAttacker = attacker != nullptr ? attacker->FindComponent<EnemyComponent>() : nullptr;
+        const bool isEnemyAttack = enemyAttacker != nullptr;
+
         // One entity can have several colliders, but gets hit once. Attackers never hit themselves.
         AZStd::unordered_set<AZ::EntityId> hitEntities{ attackerId };
         for (const AzPhysics::SceneQueryHit& hit : result.m_hits)
@@ -135,6 +141,13 @@ namespace MultiplayerSample
             AZ::Entity* entity = nullptr;
             AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, hit.m_entityId);
             if (entity == nullptr || entity->GetTransform() == nullptr)
+            {
+                continue;
+            }
+
+            // Enemies don't hurt each other
+            auto* enemy = entity->FindComponent<EnemyComponent>();
+            if (enemy != nullptr && isEnemyAttack)
             {
                 continue;
             }
@@ -152,11 +165,18 @@ namespace MultiplayerSample
             pushDirection = (pushDirection + AZ::Vector3::CreateAxisZ(0.6f)).GetNormalized();
             const AZ::Vector3 pushVelocity = pushDirection * power.m_knockback * strength;
 
+            float damage = power.m_damage * strength;
+            auto* enemyController = enemy != nullptr ? static_cast<EnemyComponentController*>(enemy->GetController()) : nullptr;
+            if (enemyController != nullptr)
+            {
+                damage = enemyController->GetDamage(power.m_element, damage, attacker != nullptr ? attacker->GetTransform()->GetWorldTranslation() : center);
+            }
+
             bool isHit = false;
             if (auto* health = entity->FindComponent<NetworkHealthComponent>())
             {
                 isHit = true;
-                health->SendHealthDelta(-power.m_damage * strength);
+                health->SendHealthDelta(-damage);
             }
 
             if (auto* rigidBody = entity->FindComponent<Multiplayer::NetworkRigidBodyComponent>())
@@ -174,11 +194,24 @@ namespace MultiplayerSample
                     controller->HandleApplyImpulse(nullptr, pushVelocity, /*external=*/true);
                 }
             }
+            if (enemyController != nullptr)
+            {
+                enemyController->OnHit(attackerId, damage, pushVelocity);
+            }
+            // A magic shield stops the blow and throws the attacker off balance
+            if (shielded && isEnemyAttack && (isSlash || power.m_kind == PowerKind::Slam))
+            {
+                if (auto* controller = static_cast<EnemyComponentController*>(enemyAttacker->GetController()))
+                {
+                    controller->OnBlocked();
+                }
+            }
             if (isHit)
             {
-                // Players stand on their position, so aim for the body
-                const bool isPlayer = entity->FindComponent<NetworkPlayerMovementComponent>() != nullptr;
-                hitPositions.push_back(center + offset + AZ::Vector3::CreateAxisZ(isPlayer ? 1.1f : 0.0f));
+                // Players and enemies stand on their position, so aim for the body
+                const float bodyHeight = enemy != nullptr ? enemy->GetDef().m_bodyHeight
+                    : entity->FindComponent<NetworkPlayerMovementComponent>() != nullptr ? 1.1f : 0.0f;
+                hitPositions.push_back(center + offset + AZ::Vector3::CreateAxisZ(bodyHeight));
             }
         }
         return hitPositions;

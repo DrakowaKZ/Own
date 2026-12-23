@@ -28,8 +28,8 @@ namespace MultiplayerSample
 #if AZ_TRAIT_SERVER
     void NetworkHealthComponentController::HandleSendHealthDelta([[maybe_unused]] AzNetworking::IConnection* invokingConnection, const float& healthDelta)
     {
-        const auto* powers = GetEntity()->FindComponent<PlayerPowersComponent>();
-        if (healthDelta < 0.0f && powers && powers->IsShielded())
+        auto* powers = GetEntity()->FindComponent<PlayerPowersComponent>();
+        if (healthDelta < 0.0f && powers && (powers->IsShielded() || powers->IsDown()))
         {
             return;
         }
@@ -37,6 +37,12 @@ namespace MultiplayerSample
         float health = GetHealth();
         health = AZStd::max(0.0f, AZStd::min(GetMaxHealth(), health + healthDelta));
         SetHealth(health);
+
+        auto* controller = powers ? static_cast<PlayerPowersComponentController*>(powers->GetController()) : nullptr;
+        if (healthDelta < 0.0f && controller)
+        {
+            controller->OnHurt(health);
+        }
     }
 #endif
 }

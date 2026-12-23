@@ -10,10 +10,12 @@
 #include <Source/Components/NetworkAiComponent.h>
 #include <Multiplayer/Components/NetworkCharacterComponent.h>
 #include <Source/Components/NetworkAnimationComponent.h>
-#include <Source/Components/NetworkMatchComponent.h>
+#include <Source/MatchRules.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
+#include <Source/Components/NetworkTeleportCompatibleComponent.h>
 #include <Source/Components/Arsenal/PlayerArsenalComponent.h>
 #include <Source/Components/Powers/PlayerPowersComponent.h>
+#include <Multiplayer/Components/ISimplePlayerSpawner.h>
 #include <Multiplayer/Components/NetworkTransformComponent.h>
 #include <AzCore/Time/ITime.h>
 #include <AzFramework/Components/CameraBus.h>
@@ -141,8 +143,8 @@ namespace MultiplayerSample
         NetworkPlayerMovementComponentNetworkInput* playerInput = input.FindComponentInput<NetworkPlayerMovementComponentNetworkInput>();
 
         // Check current game-play state
-        INetworkMatch* networkMatchComponent = AZ::Interface<INetworkMatch>::Get();
-        if (networkMatchComponent && (networkMatchComponent->PlayerActionsAllowed() != AllowedPlayerActions::None))
+        const AllowedPlayerActions allowedActions = GetAllowedPlayerActions();
+        if (allowedActions != AllowedPlayerActions::None)
         {
             // View Axis are clamped and brought into the -1,1 range for transport across the network.
             // These are set if the player actions allow for rotation and/or all movement.
@@ -154,7 +156,7 @@ namespace MultiplayerSample
         m_viewYaw = 0.f;
         m_viewPitch = 0.f;
 
-        if (networkMatchComponent && (networkMatchComponent->PlayerActionsAllowed() == AllowedPlayerActions::All))
+        if (allowedActions == AllowedPlayerActions::All)
         {
             // Check if the user requested to toggle sprint-state
             if (m_toggleSprint)
@@ -219,6 +221,26 @@ namespace MultiplayerSample
             // Don't allow sprinting when the character is trying to shoot
             playerInput->m_sprint = false;
         }
+
+        // A defeated player lies on the ground
+        const bool isDown = GetParent().GetPlayerPowersComponent() != nullptr && GetParent().GetPlayerPowersComponent()->IsDown();
+        if (isDown)
+        {
+            playerInput->m_forwardAxis = StickAxis(0.0f);
+            playerInput->m_strafeAxis = StickAxis(0.0f);
+            playerInput->m_sprint = false;
+            playerInput->m_jump = false;
+            playerInput->m_crouch = false;
+        }
+        GetNetworkAnimationComponentController()->ModifyActiveAnimStates().SetBit(aznumeric_cast<uint32_t>(CharacterAnimState::Dying), isDown);
+
+#if AZ_TRAIT_CLIENT
+        if (IsNetEntityRoleAutonomous() && IsWaitingForPlace(deltaTime))
+        {
+            return;
+        }
+        const ViewStep lastStep = GetViewStep();
+#endif
 
         const bool wasOnGround = GetWasOnGround();
         bool onGround = GetOnGround();
@@ -296,9 +318,106 @@ namespace MultiplayerSample
 
         // At the end, track whether or not we were on the ground for this input so we can compare states when processing the next input.
         SetWasOnGround(onGround);
-    }
+
+#if AZ_TRAIT_CLIENT
+        if (IsNetEntityRoleAutonomous())
+        {
+            m_lastStep = lastStep;
+            m_newStep = GetViewStep();
+            if (!GetNetBindComponent()->IsReprocessingInput())
+            {
+                m_stepSeconds = deltaTime;
+                m_newInputSeconds += deltaTime;
+            }
+        }
+#endif
 
 #if AZ_TRAIT_SERVER
+        ReturnFromTheVoid();
+#endif
+    }
+
+#if AZ_TRAIT_CLIENT
+    bool NetworkPlayerMovementComponentController::IsWaitingForPlace(float deltaTime)
+    {
+        if (m_waitForPlaceSeconds <= 0.0f)
+        {
+            return false;
+        }
+        // Until its first correction, a new player is exactly at the origin. The time limit is for a level that really starts there.
+        m_waitForPlaceSeconds = GetEntity()->GetTransform()->GetWorldTranslation().IsClose(AZ::Vector3::CreateZero(), 0.05f)
+            ? m_waitForPlaceSeconds - deltaTime
+            : 0.0f;
+        return m_waitForPlaceSeconds > 0.0f;
+    }
+
+    NetworkPlayerMovementComponentController::ViewStep NetworkPlayerMovementComponentController::GetViewStep()
+    {
+        ViewStep step;
+        step.m_position = GetEntity()->GetTransform()->GetWorldTranslation();
+        step.m_aimAngles = GetNetworkSimplePlayerCameraComponentController()->GetAimAngles();
+        return step;
+    }
+
+    void NetworkPlayerMovementComponentController::UpdateSmoothView(float deltaTime)
+    {
+        // Right after a step, less than one frame can have passed since it was due
+        const bool hasStepped = m_newInputSeconds > 0.0f;
+        m_secondsSinceStep = AZ::GetClamp(m_secondsSinceStep + deltaTime - m_newInputSeconds, 0.0f, hasStepped ? deltaTime : m_stepSeconds);
+        m_newInputSeconds = 0.0f;
+
+        const ViewStep now = GetViewStep();
+        m_smoothView = SmoothView();
+
+        // Somebody else moved the player, or it was a teleport
+        constexpr float FarthestStep = 2.0f;
+        if (m_stepSeconds <= 0.0f || !now.m_position.IsClose(m_newStep.m_position, 0.01f) ||
+            m_lastStep.m_position.GetDistance(m_newStep.m_position) > FarthestStep)
+        {
+            return;
+        }
+
+        const float remaining = 1.0f - AZStd::min(m_secondsSinceStep / m_stepSeconds, 1.0f);
+        m_smoothView.m_offset = (m_lastStep.m_position - m_newStep.m_position) * remaining;
+        m_smoothView.m_yaw = NormalizeHeading(m_lastStep.m_aimAngles.GetZ() - m_newStep.m_aimAngles.GetZ()) * remaining;
+        m_smoothView.m_pitch = (m_lastStep.m_aimAngles.GetX() - m_newStep.m_aimAngles.GetX()) * remaining;
+    }
+
+    const NetworkPlayerMovementComponentController::SmoothView& NetworkPlayerMovementComponentController::GetSmoothView() const
+    {
+        return m_smoothView;
+    }
+
+    NetworkPlayerMovementComponentController* NetworkPlayerMovementComponentController::FindAutonomous(const AZ::Entity& player)
+    {
+        auto* movement = player.FindComponent<NetworkPlayerMovementComponent>();
+        return movement != nullptr && movement->IsNetEntityRoleAutonomous()
+            ? static_cast<NetworkPlayerMovementComponentController*>(movement->GetController())
+            : nullptr;
+    }
+#endif
+
+#if AZ_TRAIT_SERVER
+    void NetworkPlayerMovementComponentController::ReturnFromTheVoid()
+    {
+        // A match brings its players back itself; the open world has nothing below this height
+        constexpr float VoidHeight = -40.0f;
+        if (!IsNetEntityRoleAuthority() || AZ::Interface<INetworkMatch>::Get() != nullptr ||
+            GetEntity()->GetTransform()->GetWorldTranslation().GetZ() > VoidHeight)
+        {
+            return;
+        }
+
+        const auto* spawner = AZ::Interface<Multiplayer::ISimplePlayerSpawner>::Get();
+        auto* teleport = GetEntity()->FindComponent<NetworkTeleportCompatibleComponent>();
+        if (spawner != nullptr && teleport != nullptr)
+        {
+            SetSelfGeneratedVelocity(AZ::Vector3::CreateZero());
+            SetVelocityFromExternalSources(AZ::Vector3::CreateZero());
+            teleport->Teleport(spawner->GetNextSpawnPoint().GetTranslation());
+        }
+    }
+
     void NetworkPlayerMovementComponentController::HandleApplyImpulse([[maybe_unused]] AzNetworking::IConnection* connection, const AZ::Vector3& impulse, const bool& external)
     {
         if (external)

@@ -265,7 +265,7 @@ namespace MultiplayerSample
         // Weapons change the pose that the animations left behind
         if (auto* arsenal = GetEntity()->FindComponent<PlayerArsenalComponent>())
         {
-            arsenal->UpdateVisuals(deltaTime);
+            arsenal->OnAnimated(deltaTime);
         }
 #endif
     }

@@ -337,6 +337,11 @@ namespace MultiplayerSample
         SpawnParticle(AZStd::move(line));
     }
 
+    void PowerEffects::SetCasterOffset(const AZ::Vector3& offset)
+    {
+        m_casterOffset = offset;
+    }
+
     void PowerEffects::SetShielded(bool shielded)
     {
         if (m_meshes == nullptr || shielded == m_shielded)
@@ -350,7 +355,7 @@ namespace MultiplayerSample
         {
             for (int i = 0; i < ShieldPlateRows * ShieldPlatesPerRow; ++i)
             {
-                m_shieldPlates.push_back(TakeMesh(Shape::Box, PowerElement::Guard, i % 2 == 0 ? Tone::Core : Tone::Edge));
+                m_shieldPlates.push_back(TakeMesh(Shape::Box, PowerElement::Guard, i % 4 == 0 ? Tone::Core : Tone::Edge));
             }
             TickShield(0.0f);
         }
@@ -602,6 +607,9 @@ namespace MultiplayerSample
         m_shieldAge += deltaTime;
         const float arrival = AZStd::min(m_shieldAge / 0.2f, 1.0f);
         const float radius = AZ::Lerp(2.4f, 1.1f, arrival);
+        // The wall closes for a moment and then narrows to thin blades, so that the player still sees the fight
+        const float opening = AZ::GetClamp((m_shieldAge - 0.35f) / 0.3f, 0.0f, 1.0f);
+        const AZ::Vector3 plateSize(0.03f, AZ::Lerp(0.38f, 0.06f, opening), AZ::Lerp(0.42f, 0.30f, opening));
         const AZ::Vector3 feet = GetCasterPosition();
         for (size_t i = 0; i < m_shieldPlates.size(); ++i)
         {
@@ -612,7 +620,7 @@ namespace MultiplayerSample
             const float rowRadius = row == 1 ? radius : radius * 0.85f;
             const AZ::Vector3 offset(AZ::Cos(angle) * rowRadius, AZ::Sin(angle) * rowRadius, 0.35f + 0.65f * static_cast<float>(row));
             PlaceMesh(m_shieldPlates[i], Shape::Box, feet + offset, AZ::Quaternion::CreateRotationZ(angle),
-                AZ::Vector3(0.03f, 0.38f, 0.42f) * arrival);
+                plateSize * arrival);
         }
     }
 
@@ -771,7 +779,7 @@ namespace MultiplayerSample
     {
         AZ::Vector3 position = AZ::Vector3::CreateZero();
         AZ::TransformBus::EventResult(position, m_casterId, &AZ::TransformBus::Events::GetWorldTranslation);
-        return position;
+        return position + m_casterOffset;
     }
 
     AZ::Vector3 PowerEffects::GetRandomDirection()

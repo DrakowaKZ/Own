@@ -17,6 +17,10 @@
 
 Энергии 100, она восстанавливается по 14 в секунду. Все числа — в таблице [`PowerTypes.cpp`](game/Gem/Code/Source/Powers/PowerTypes.cpp). Новая сила — это значение в `PowerId`, строка в таблице и клавиша в [`player.inputbindings`](game/InputBindings/player.inputbindings); новый вид поведения потребует ещё и кода в `PlayerPowersComponent.cpp`.
 
+## Камера
+
+Колесо мыши приближает и отдаляет камеру, от 1,2 до 8 метров. На прицел это не влияет.
+
 ## Оружие
 
 | Клавиша | Оружие | Левая кнопка мыши, серия из трёх ударов |
@@ -27,6 +31,12 @@
 | 4 | Лук | две быстрые стрелы и одна усиленная |
 
 Числа — в [`ArsenalTypes.cpp`](game/Gem/Code/Source/Arsenal/ArsenalTypes.cpp), движения людей — в [`RecordedMotions.cpp`](game/Gem/Code/Source/Arsenal/RecordedMotions.cpp), запасные движения без файлов Mixamo — в [`WeaponPose.cpp`](game/Gem/Code/Source/Arsenal/WeaponPose.cpp). Модели создаёт [`make_weapons.py`](tools/make_weapons.py): `python tools/make_weapons.py game/Weapons`. Меню открывают Esc и F10, клавиша 1 теперь занята мечом.
+
+## Первая зона: окраина Астаны и степь
+
+Уровень `Levels/Steppe1`, 1024 × 1024 м: панельный квартал, обрыв эстакады, застава, мост через замёрзшую реку, юрты, каменный круг, арена у разлома и пост «Архонта». Пока это рельеф и простые модели, врагов ещё нет. Всё создаёт [`make_zone1.py`](tools/make_zone1.py): `python tools/make_zone1.py game`. Числа карты лежат в начале файла; готовые файлы руками не правят.
+
+Запуск: сервер берёт `launch_server_zone1.cfg` вместо `launch_server.cfg`, клиент запускается как обычно. Старая карта осталась прежней. [`check_zone1.py`](tools/check_zone1.py) проверяет, что обработчик ассетов сделал все файлы зоны: `python tools/check_zone1.py <папка игры>`.
 
 ## Персонаж и движения людей
 

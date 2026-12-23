@@ -1,0 +1,17 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.35,
+        "emissive.enable": true,
+        "emissive.intensity": -1.2,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "baseColor.textureMap": "./stop_sign_basecolor.png",
+        "emissive.textureMap": "./stop_sign_basecolor.png"
+    }
+}

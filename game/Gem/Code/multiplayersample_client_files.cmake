@@ -31,6 +31,14 @@ set(FILES
     Source/Arsenal/RecordedMotions.h
     Source/Arsenal/WeaponPose.cpp
     Source/Arsenal/WeaponPose.h
+    Source/Enemies/EnemyRig.cpp
+    Source/Enemies/EnemyRig.h
+    Source/Enemies/EnemyVisuals.cpp
+    Source/Enemies/EnemyVisuals.h
+    Source/Menu/GameMenu.cpp
+    Source/Menu/GameMenu.h
+    Source/Menu/LoadingScreen.cpp
+    Source/Menu/LoadingScreen.h
     Source/Powers/HudCanvas.cpp
     Source/Powers/HudCanvas.h
     Source/Powers/PowerEffects.cpp

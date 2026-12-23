@@ -1,0 +1,29 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "baseColor.color": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+        ],
+        "specularF0.factor": 0.0,
+        "roughness.factor": 1.0,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 3.0,
+        "general.castShadows": false,
+        "general.enableShadows": false,
+        "general.enableDirectionalLights": false,
+        "general.enablePunctualLights": false,
+        "general.enableAreaLights": false,
+        "general.enableIBL": false,
+        "emissive.textureMap": "./sky_dome_emissive.jpg"
+    }
+}

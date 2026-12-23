@@ -175,6 +175,26 @@ namespace MultiplayerSample
             bool m_isComplete = false;
             bool m_hasFingers = false;
         };
+
+        //! Where the player is drawn in the world
+        AZ::Transform GetDrawnPlayer(const EMotionFX::ActorInstance& actorInstance, const ArsenalVisuals::Movement& movement)
+        {
+            AZ::Transform player = actorInstance.GetWorldSpaceTransform().ToAZTransform();
+            player.SetTranslation(player.GetTranslation() + movement.m_offset);
+            player.SetRotation((AZ::Quaternion::CreateRotationZ(movement.m_yawOffset) * player.GetRotation()).GetNormalized());
+            return player;
+        }
+
+        //! Moves the finished pose to where the player is drawn, which is what it returns.
+        AZ::Transform MoveBody(const EMotionFX::ActorInstance& actorInstance, ActorSkeleton& skeleton, const ArsenalVisuals::Movement& movement)
+        {
+            const AZ::Transform player = GetDrawnPlayer(actorInstance, movement);
+            const AZ::Transform toDrawn = actorInstance.GetWorldSpaceTransform().ToAZTransform().GetInverse() * player;
+            const AZ::Vector3 hips = skeleton.GetPosition(PoseJoint::Hips);
+            skeleton.Move(PoseJoint::Hips, toDrawn.TransformPoint(hips) - hips);
+            skeleton.Rotate(PoseJoint::Hips, toDrawn.GetRotation());
+            return player;
+        }
     }
 
     void ArsenalVisuals::Activate(AZ::EntityId playerId)
@@ -395,10 +415,6 @@ namespace MultiplayerSample
         // Update() of the recordings knows when a recorded power is over
         m_isCasting = m_isCasting && (isRecorded || m_castSeconds < GetCastSeconds(m_castPower));
         ShowWeapon(weapon);
-        if (m_weapon == WeaponId::None)
-        {
-            return;
-        }
 
         EMotionFX::ActorInstance* actorInstance = nullptr;
         EMotionFX::Integration::ActorComponentRequestBus::EventResult(
@@ -407,10 +423,19 @@ namespace MultiplayerSample
         {
             return;
         }
+        // The player may have moved since the animations ran
+        actorInstance->UpdateWorldTransform();
         ActorSkeleton skeleton(*actorInstance);
         if (!skeleton.IsComplete())
         {
             AZ_WarningOnce("Arsenal", false, "The player's skeleton has no Mixamo joints, so it can't hold weapons");
+            return;
+        }
+
+        if (m_weapon == WeaponId::None)
+        {
+            MoveBody(*actorInstance, skeleton, movement);
+            actorInstance->UpdateSkinningMatrices();
             return;
         }
 
@@ -420,13 +445,15 @@ namespace MultiplayerSample
             if (movement.m_isDying)
             {
                 HideWeapon();
+                MoveBody(*actorInstance, skeleton, movement);
+                actorInstance->UpdateSkinningMatrices();
                 return;
             }
             const WeaponPose recorded = UpdateRecording(*actorInstance, movement, deltaTime);
-            actorInstance->UpdateSkinningMatrices();
-            const AZ::Transform player = actorInstance->GetWorldSpaceTransform().ToAZTransform();
             const AZ::Vector3 center = (skeleton.GetPosition(PoseJoint::LeftArm) + skeleton.GetPosition(PoseJoint::RightArm)) * 0.5f;
             const AZ::Vector3 grip = center + recorded.m_grip;
+            const AZ::Transform player = MoveBody(*actorInstance, skeleton, movement);
+            actorInstance->UpdateSkinningMatrices();
             DrawWeapon(player, grip, recorded, deltaTime);
             if (m_weapon == WeaponId::Bow)
             {
@@ -460,7 +487,7 @@ namespace MultiplayerSample
         }
         m_lastPose = pose;
 
-        const AZ::Transform player = actorInstance->GetWorldSpaceTransform().ToAZTransform();
+        const AZ::Transform player = GetDrawnPlayer(*actorInstance, movement);
         // The animation has the legs while the player runs or jumps
         const float standing = m_groundAmount * (1.0f - AZ::GetClamp(m_runAmount * 4.0f, 0.0f, 1.0f));
         if (m_isCasting && m_castPower != PowerId::Dash)
@@ -485,10 +512,13 @@ namespace MultiplayerSample
         {
             // The falling body lets go of the weapon
             HideWeapon();
+            MoveBody(*actorInstance, skeleton, movement);
+            actorInstance->UpdateSkinningMatrices();
             return;
         }
 
         const AZ::Vector3 grip = ApplyWeaponPose(skeleton, m_weapon, pose);
+        MoveBody(*actorInstance, skeleton, movement);
         actorInstance->UpdateSkinningMatrices();
         const AZ::Vector3 lastCenter = m_lastCenter;
         m_lastCenter = player.TransformPoint(grip - pose.m_grip);

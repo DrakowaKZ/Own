@@ -1,0 +1,15 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "uv.tileU": 0.2,
+        "uv.tileV": 0.2,
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.factor": 0.6,
+        "baseColor.textureBlendMode": "Lerp",
+        "baseColor.textureMap": "./scan_rock_basecolor.jpg",
+        "normal.textureMap": "./scan_rock_normal.jpg",
+        "roughness.textureMap": "./scan_rock_roughness.jpg"
+    }
+}

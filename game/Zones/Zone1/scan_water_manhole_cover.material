@@ -1,0 +1,12 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./scan_water_manhole_cover_basecolor.jpg",
+        "normal.textureMap": "./scan_water_manhole_cover_normal.jpg",
+        "roughness.textureMap": "./scan_water_manhole_cover_roughness.jpg",
+        "metallic.textureMap": "./scan_water_manhole_cover_metallic.jpg"
+    }
+}

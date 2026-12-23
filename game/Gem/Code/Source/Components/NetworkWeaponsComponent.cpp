@@ -12,7 +12,7 @@
 #include <Source/Components/NetworkHealthComponent.h>
 #include <Source/Components/Arsenal/PlayerArsenalComponent.h>
 #include <Multiplayer/Components/NetworkRigidBodyComponent.h>
-#include <Source/Components/NetworkMatchComponent.h>
+#include <Source/MatchRules.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
 #include <Source/Components/Multiplayer/PlayerIdentityComponent.h>
 #include <Source/Weapons/BaseWeapon.h>
@@ -456,8 +456,7 @@ namespace MultiplayerSample
 
     void NetworkWeaponsComponentController::CreateInput(Multiplayer::NetworkInput& input, [[maybe_unused]] float deltaTime)
     {
-        INetworkMatch* networkMatchComponent = AZ::Interface<INetworkMatch>::Get();
-        if (!networkMatchComponent || (networkMatchComponent->PlayerActionsAllowed() != AllowedPlayerActions::All))
+        if (GetAllowedPlayerActions() != AllowedPlayerActions::All)
         {
             m_weaponDrawn = false;
             m_weaponFiring = false;
