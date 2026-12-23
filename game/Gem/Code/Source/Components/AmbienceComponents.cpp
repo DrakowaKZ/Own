@@ -78,8 +78,6 @@ namespace MultiplayerSample
             return; // Nothing gets rendered here
         }
         m_random.SetSeed(20350101);
-        AddFlakes("petal_crimson", m_petals * 3 / 5);
-        AddFlakes("petal_gold", m_petals * 2 / 5);
         AddFlakes("snowflake", 12);
         AZ::TickBus::Handler::BusConnect();
 #endif

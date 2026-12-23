@@ -1,0 +1,15 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.8,
+        "specularF0.factor": 0.3,
+        "opacity.mode": "Cutout",
+        "opacity.alphaSource": "Split",
+        "opacity.factor": 0.62,
+        "opacity.alphaAffectsSpecular": 1.0,
+        "baseColor.textureMap": "./fir_green_basecolor.jpg",
+        "normal.textureMap": "./fir_green_normal.jpg",
+        "opacity.textureMap": "./fir_green_opacity.png"
+    }
+}

@@ -1,7 +1,7 @@
 """Turns scans of Poly Haven into light models for the first zone: fewer triangles, Z up, snow baked on everything that looks to the sky.
 All the sources are CC0 (https://polyhaven.com/license). The result is in the repository, so this has to run only when the list changes:
   npm install @gltf-transform/core meshoptimizer      (in the work folder)
-  python bake.py <work folder> <game folder>          (downloads what is missing into <work folder>/md and tx)"""
+  python bake.py <work folder> <game folder> <where the sun is> <SKY_LOW>          (downloads what is missing into <work folder>/md and tx)"""
 import json, struct, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -248,7 +248,7 @@ def bake_surfaces():
     rgb = grade(base, (.5, .80, .82, .95)) * (1 - .50 * ice)[..., None]
     rgb = rgb * (1 - old[..., None]) + old[..., None] * SNOW * .93
     flat = np.clip(ice * .93, 0, 1)[..., None]
-    normal = bump * (1 - flat) + flat * slope(cloud(n, 260, 13, 3), 2.0)
+    normal = bump * (1 - flat) + flat * slope(cloud(n, 260, 13, 3), .5)
     normal = normal * (1 - old[..., None]) + old[..., None] * snow_normal
     road = rgb, normal, np.clip(rough * .9 * (1 - ice) + .07 * ice, 0, 1) * (1 - old) + .7 * old
     write_surface('road', *road, 11, **terrain(.75))
@@ -269,13 +269,60 @@ def bake_surfaces():
                                             ('cracked_concrete_wall', 'concrete', (.25, .80, .79, .82), 4, None), ('rock_face_03', 'stone', (.25, .80, .77, .85), 3, None),
                                             ('weathered_planks', 'wood', (.8, 1.25, 1.1, .95), 2, None),
                                             ('blue_metal_plate', 'container_blue', (1.1, 1.5, 1.35, 1.25), 2.5, None), ('rusty_painted_metal', 'container_red', (1.0, 1.1, .9, .9), 2.5, None),
-                                            ('rusty_metal_02', 'rust', (.9, 1.0, 1.0, 1.0), 2, None), ('damaged_plaster', 'wall_rose', (1.0, 1.05, .95, .9), 4, None)):
+                                            ('rusty_metal_02', 'rust', (.9, 1.0, 1.0, 1.0), 2, None),
+                                            ('blue_metal_plate', 'panel_white', (.12, 3.0, 2.95, 2.9), 2.5, None), ('damaged_plaster', 'wall_rose', (1.0, 1.05, .95, .9), 4, None)):
         base, arm, half = tile(source, 'Diffuse', 1024), tile(source, 'arm', 1024), cloud(1024, 500, 41, 4)
         rgb, normal = grade(base, how) * (.75 + .25 * arm[..., [0]]), tile(source, 'nor_gl', 1024)
         if name in ('rock', 'stone', 'dirt'):
             old = smooth(.35, .7, half)[..., None] * .8
             rgb, normal = rgb * (1 - old) + old * SNOW * .95, normal * (1 - old) + old * np.array([.5, .5, 1])
         write_surface(name, rgb, normal, arm[..., 1], meters, **(terrain(lerp) if lerp else {}))
+
+
+def bake_sky(turn_to_sun, low):
+    """A real evening sky for the dome and for the light of the sky. turn_to_sun: degrees from the north to the east, low: the lower edge of the dome"""
+    import cv2
+    path = WORK / 'hd' / f'{SKY}_8k.hdr'
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(get(json.loads(get(f'https://api.polyhaven.com/files/{SKY}'))['hdri']['8k']['hdr']['url']))
+    sky = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)[..., ::-1].astype(np.float32)
+    h, w = sky.shape[:2]
+    small = cv2.resize(sky[:h // 2], (512, 128), interpolation=cv2.INTER_AREA).sum(-1)
+    sun = (np.unravel_index(small.argmax(), small.shape)[1] + .5) / 512
+    sky = np.roll(sky, round((turn_to_sun / 360 - sun) * w), 1)
+
+    def paint(rgb, up):
+        t = smooth(0, 1, np.clip(up / 55, 0, 1))[..., None]
+        rgb = np.maximum(rgb, 0) * (np.array([1.12, .84, .92]) * (1 - t) + np.array([.80, .68, 1.12]) * t)
+        grey = (rgb @ np.array([.30, .59, .11]))[..., None]
+        return np.maximum(grey + (rgb - grey) * 1.4, 0)
+
+    rows, cols = round(8192 * (90 - low) / 360), 8192
+    up = 90 - (np.arange(rows) + .5) / rows * (90 - low)
+    rgb = paint(sky[:rows].copy(), np.repeat(up[:, None], cols, 1))
+    middle = np.median(rgb[(up > 5) & (up < 50)].mean(-1))
+    x = rgb / middle * .20
+    bright = x.max(-1, keepdims=True)    # Only the brightest parts get softer, and then paler, but they keep their hue
+    soft = np.where(bright < .4, bright, .4 + .6 * (1 - np.exp(-(bright - .4) / .9)))
+    rgb = x / np.maximum(bright, 1e-6) * soft
+    rgb += (soft - rgb) * smooth(.75, 1.0, soft) * np.array([1, .72, .45])
+    rgb = np.where(rgb <= .0031, rgb * 12.92, 1.055 * np.maximum(rgb, 1e-6) ** (1 / 2.4) - .055)
+    rgb = cv2.resize(rgb.astype(np.float32), (8192, 3072), interpolation=cv2.INTER_AREA)
+    save('sky_dome_emissive.jpg', rgb + np.random.default_rng(9).uniform(-.5, .5, (*rgb.shape[:2], 1)) / 255, 90)
+
+    # The light: linear values, without the sun, which has a light of its own; snow lights from below
+    small = cv2.resize(sky, (512, 256), interpolation=cv2.INTER_AREA)
+    up = np.repeat((90 - (np.arange(256) + .5) / 256 * 180)[:, None], 512, 1)
+    light = np.minimum(paint(small, up) / middle * .30, .95)
+    light = light * .7 + light.mean(-1, keepdims=True) * .3
+    below = smooth(0, -6, up)[..., None]
+    light = light * (1 - below) + np.array([.17, .155, .20]) * below
+    turned = np.roll(light[:, ::-1], 256, 1)    # The engine counts the other way around, and its middle is the north
+    Image.fromarray((np.clip(turned, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / 'sky_iblglobalcm.png')
+
+
+SKY = 'belfast_sunset_puresky'
 
 
 if __name__ == '__main__':
@@ -288,6 +335,7 @@ if __name__ == '__main__':
         (RAW / f'jobs_{size}.json').write_text(json.dumps([{**j, 'folder': f"{j['source']}_{size}"} for j in list_]))
         subprocess.run(['node', here / 'simplify.mjs', MODELS, RAW, RAW / f'jobs_{size}.json'], cwd=WORK, check=True)
     bake_surfaces()
+    bake_sky(float(sys.argv[3]), float(sys.argv[4]))
     catalog = {}
     with ThreadPoolExecutor(4) as pool:
         for part in pool.map(bake_model, SOURCES):

@@ -254,55 +254,6 @@ def make_ground():
     ground('ice', 0.3 * lines + 0.10 * cloudy, rgb, 0.8, 0.16, 9, 0.30)
 
 
-def make_facade(name='facade', wall=(.66, .64, .60), band=None, seed=307):
-    """4 windows by 4 floors, 12 x 12 m of a panel house. band: the color of the wall between the floors"""
-    n = 1024
-    t = dict(size=n, extent=n, tile=True)
-    dirt = fbm(300, 301, 5, **t)
-    rgb = np.array(wall) * (1 + 0.09 * dirt + 0.03 * noise(2, 303, **t))[..., None]
-    height, rough, glow = np.full((n, n), 1.0), np.full((n, n), 0.9), np.zeros((n, n, 3))
-    rng = np.random.default_rng(seed)
-    cell = n // 4
-    for row in range(4):
-        for col in range(4):
-            x, y = col * cell, row * cell
-            rgb[y:y + cell, x:x + cell] *= rng.uniform(.93, 1.05)
-            for s in (slice(y, y + 5), slice(y + cell - 5, y + cell)):
-                height[s, x:x + cell], rgb[s, x:x + cell] = 0.6, (.33, .32, .31)
-            for s in (slice(x, x + 5), slice(x + cell - 5, x + cell)):
-                height[y:y + cell, s], rgb[y:y + cell, s] = 0.6, (.33, .32, .31)
-            if band:
-                rgb[y + cell - 72:y + cell - 6, x:x + cell] = np.array(band) * (1 + .12 * rng.uniform(-1, 1, (66, cell, 1)))
-            # 1.7 x 1.5 m, its bottom 0.9 m above the floor
-            x0, y0, w, h = x + 55, y + 52, 146, 128
-            rgb[y0 - 7:y0 + h + 7, x0 - 7:x0 + w + 7] = (.80, .80, .78)
-            height[y0 - 7:y0 + h + 7, x0 - 7:x0 + w + 7] = 1.1
-            kind = rng.uniform()
-            glass = np.array([.07, .10, .15]) * rng.uniform(.8, 1.7)
-            for a, b in ((x0, x0 + 86), (x0 + 92, x0 + w)):
-                rgb[y0:y0 + h, a:b], height[y0:y0 + h, a:b], rough[y0:y0 + h, a:b] = glass, 0.7, 0.12
-                if kind < 0.25:    # Boarded up
-                    rgb[y0:y0 + h, a:b], rough[y0:y0 + h, a:b] = np.array([.36, .26, .17]) * rng.uniform(.8, 1.1), 0.9
-                    rgb[y0:y0 + h:32, a:b] *= 0.5
-                elif kind > 0.86:    # Somebody still lives here
-                    glow[y0:y0 + h, a:b] = (1.0, .62, .26)
-            rgb[y0 + h:y0 + h + 40, x0 + 8:x0 + w - 8] *= np.linspace(.78, 1, 40)[:, None, None]
-            rgb[y0 + h + 3:y0 + h + 9, x0 - 9:x0 + w + 9] = (.88, .91, .95)    # Snow on the sill
-    wall_scan = lambda kind: np.tile(np.asarray(Image.open(OUT / f'scan_concrete_{kind}.jpg').resize((512, 512), Image.LANCZOS), float) / 255, (2, 2, 1))
-    grain, bump = wall_scan('basecolor').mean(-1), wall_scan('normal') * 2 - 1
-    rgb *= np.where(rough > .5, 1 + 1.1 * (grain - grain.mean()), 1)[..., None]
-    normal = normal_map(blur(height, 1.2), 2.2) * 2 - 1
-    normal[..., :2] += bump[..., :2] * np.where(rough > .5, .8, 0)[..., None]
-    save_rgb(f'{name}_basecolor.png', rgb)
-    save_rgb(f'{name}_normal.png', normal / np.linalg.norm(normal, axis=-1, keepdims=True) * .5 + .5)
-    save_rgb(f'{name}_roughness.png', np.repeat(rough[..., None], 3, 2))
-    save_rgb(f'{name}_emissive.png', glow)
-    write_material(name, {'emissive.enable': True, 'emissive.intensity': 1.5, 'emissive.color': [1.0, 1.0, 1.0, 1.0], 'roughness.lowerBound': 0.0,
-                              'roughness.upperBound': 1.0},
-                   {'baseColor': f'{name}_basecolor.png', 'normal': f'{name}_normal.png', 'roughness': f'{name}_roughness.png',
-                    'emissive': f'{name}_emissive.png'})
-
-
 # One row of the texture for each sign: the text, its color and the color of the plate
 SIGNS = [('АЗЫҚ-ТҮЛІК', (1, 1, 1), (.75, .10, .08)), ('ДӘРІХАНА', (1, 1, 1), (.04, .48, .22)), ('ДҮКЕН 24', (.12, .10, .05), (1.0, .70, .10)),
          ('ТОЙХАНА', (1.0, .84, .45), (.32, .05, .16)), ('АСТАНА', (1, 1, 1), (.05, .22, .50)), ('ЖОЛ ЖАБЫҚ', (.1, .1, .1), (1.0, .62, .06)),
@@ -379,7 +330,6 @@ def make_far_facade():
 def make_building_materials():
     for name, color, metal, rough in (
             ('steel', [.10, .11, .13], 0.9, 0.45), 
-            ('panel_white', [.80, .82, .85], 0.1, 0.35), 
             ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('straw', [.70, .56, .31], 0.0, 0.95),
             ('straw_dark', [.48, .36, .19], 0.0, 0.95),
             ('birch', [.70, .68, .64], 0.0, 0.85), ('car_paint', [.22, .27, .32], 0.3, 0.5), ('car_red', [.33, .06, .05], 0.3, 0.5), ('glass', [.04, .06, .08], 0.0, 0.15),
@@ -633,7 +583,7 @@ def road(name, line, half, others=(), walk=0.0, marks=True):
     return s
 
 
-def shop(name, length, sign, wall='panel_white'):
+def shop(name, length, sign, wall='panel_white', inside='shop_inside'):
     """One floor with a glass front"""
     s, depth = Shape(name), 10.0
     s.box('concrete', (0, 0, -.3), (length + 1, depth + 1, 1.0), solid=False)
@@ -644,7 +594,15 @@ def shop(name, length, sign, wall='panel_white'):
     for k in range(count):
         x = (k - (count - 1) / 2) * length / count
         door = k == count // 2
-        s.box('glass' if k % 4 != 3 else 'wood', (x, -depth / 2 + .12, 1.75), (length / count - .25, .12, 2.7), solid=False)
+        if k % 4 != 3:
+            half, y = length / count / 2 - .12, -depth / 2 + .04    # A half of the picture of a room for each pane
+            s.face(inside, [(x - half, y, .4), (x + half, y, .4), (x + half, y, 3.1), (x - half, y, 3.1)], [(k % 2 / 2, 1), (k % 2 / 2 + .5, 1), (k % 2 / 2 + .5, 0), (k % 2 / 2, 0)])
+            for z in (.42, 2.45, 3.08):
+                s.box('steel', (x, y - .03, z), (2 * half, .07, .06), solid=False)
+            s.box('roof_snow', (x, y - .07, .47), (2 * half, .12, .05), solid=False, skip='b')
+        else:
+            for n in range(6):
+                s.box('wood', (x, -depth / 2 + .02 - .015 * (n % 2), .62 + .45 * n), (length / count - .2, .04, .43), 0, (n * 7 % 5 - 2) * .5, solid=False)
         s.box('steel', (x + length / count / 2, -depth / 2 + .08, 1.75), (.14, .2, 2.9), solid=False)
         if door:
             for a in (-.75, 0, .75):
@@ -653,20 +611,43 @@ def shop(name, length, sign, wall='panel_white'):
     s.box('roof_snow', (0, -depth / 2 - .6, 3.36), (length - .1, 1.5, .12), solid=False, skip='b')
     s.box('steel', (0, -depth / 2 - .1, 3.98), (8.2, .22, 1.1), solid=False)
     s.text(sign, (0, -depth / 2 - .23, 3.98), 8, 1.0)
-    for x in (-length / 3, length / 4):
+    for x in (-length / 3, length / 4):    # Machines of the air on the roof
         s.box('panel_white', (x, 1, 5.2), (1.6, 1.1, .9), solid=False)
+        s.box('roof_snow', (x, 1, 5.7), (1.5, 1.0, .12), solid=False, skip='b')
+        s.box('steel', (x + 1.2, 1, 4.95), (.9, .3, .3), solid=False)
+    for x in np.arange(-length / 2 + .4, length / 2, .55):    # Icicles on the edge of the canopy
+        size = .10 + .22 * abs(sin(x * 37.7))
+        s.box('icicle', (x, -depth / 2 - 1.36, 3.19 - size / 2), (.035, .035, size), 45, solid=False, skip='t')
+    for x in (-length / 2 + .2, length / 2 - .2):    # Pipes of the rain water
+        s.box('steel', (x, -depth / 2 + .06, 2.4), (.11, .11, 4.3), solid=False)
     s.collide((0, 0, 2.2), (length, depth, 5))
     return s
 
 
 def kiosk(k):
-    s = Shape(f'kiosk_{k}')
-    s.box(('container_blue', 'wood')[k], (0, 0, 1.3), (3.2, 2.4, 2.8), solid=False)
-    s.box('glass', (0, -1.2, 1.7), (2.6, .08, 1.1), solid=False)
-    s.box('steel', (0, -1.45, 1.1), (2.8, .5, .06), solid=False)
-    s.box('steel', (0, -.3, 2.75), (3.7, 3.3, .12), solid=False)
-    s.box('roof_snow', (0, -.3, 2.87), (3.6, 3.2, .14), solid=False, skip='b')
-    s.text((2, 0)[k], (0, -1.98, 2.55), 3.4, .42)
+    s, wall = Shape(f'kiosk_{k}'), ('container_blue', 'wood')[k]
+    s.box('concrete', (0, 0, -.1), (3.5, 2.7, .5), solid=False)
+    s.box(wall, (0, .04, 1.45), (3.2, 2.32, 2.6), solid=False)
+    s.face(('shop_inside', 'shop_inside_cafe')[k], [(-1.3, -1.14, 1.15), (1.3, -1.14, 1.15), (1.3, -1.14, 2.32), (-1.3, -1.14, 2.32)], [(.1, .72), (.9, .72), (.9, .02), (.1, .02)])
+    for x in (-1.33, -.45, .45, 1.33):
+        s.box('steel', (x, -1.17, 1.74), (.06, .10, 1.26), solid=False)
+    for z in (1.14, 2.34):
+        s.box('steel', (0, -1.17, z), (2.72, .12, .07), solid=False)
+    s.box('steel', (0, -1.40, 1.08), (2.8, .5, .05), solid=False)
+    s.box('roof_snow', (.5, -1.42, 1.13), (1.6, .42, .06), solid=False, skip='b')
+    for x in (-1.62, 1.62):
+        for y in (-1.14, 1.22):
+            s.box('steel', (x, y, 1.45), (.09, .09, 2.6), solid=False)
+    s.box('steel', (1.64, .2, 1.25), (.05, .85, 2.0), solid=False)    # The door
+    s.box('brass', (1.69, -.1, 1.25), (.05, .04, .16), solid=False)
+    s.box('steel', (0, -.3, 2.80), (3.7, 3.3, .10), solid=False)
+    s.box('roof_snow', (0, -.3, 2.95), (3.62, 3.22, .22), solid=False, skip='b')
+    s.box('steel', (0, -1.94, 2.55), (3.5, .08, .52), solid=False)
+    s.text((2, 0)[k], (0, -1.99, 2.55), 3.4, .42)
+    s.box('panel_white', (-.9, 1.35, 1.7), (.8, .32, .55), solid=False)
+    for x in np.arange(-1.7, 1.75, .28):
+        size = .08 + .18 * abs(sin(x * 41.3 + k))
+        s.box('icicle', (x, -1.93, 2.74 - .45 - size / 2), (.03, .03, size), 45, solid=False, skip='t')
     s.collide((0, 0, 1.4), (3.2, 2.4, 3))
     return s
 
@@ -828,9 +809,9 @@ def camp():
 def furnish_the_town(level, on_ground):
     """Shops, kiosks, wrecks, fences and road blocks"""
     p = lambda x, y, up=0.0: on_ground(*at(x, y), up)
-    for name, length, sign, x, y, a, wall in (('shop_food', 30, 0, 345, 352, 0, 'panel_white'), ('shop_cafe', 24, 3, 322, 399, 180, 'wall_rose'),
-                                              ('shop_chemist', 18, 1, 276, 338, 0, 'stone'), ('shop_small', 15, 2, 509, 372, 0, 'panel_white')):
-        place(level, shop(name, length, sign, wall), p(x, y), a)
+    for name, length, sign, x, y, a, wall, inside in (('shop_food', 30, 0, 345, 352, 0, 'panel_white', 'shop_inside'), ('shop_cafe', 24, 3, 322, 399, 180, 'wall_rose', 'shop_inside_cafe'),
+                                              ('shop_chemist', 18, 1, 276, 338, 0, 'concrete', 'shop_inside_white'), ('shop_small', 15, 2, 509, 372, 0, 'panel_white', 'shop_inside')):
+        place(level, shop(name, length, sign, wall, inside), p(x, y), a)
     kiosks = [kiosk(0), kiosk(1)]
     for k, (x, y, a) in enumerate(((236, 345, 0), (243, 345, 0), (362, 392, 180), (452, 366, -20))):
         place(level, kiosks[k % 2], p(x, y), a, f'kiosk_place_{k + 1}')
@@ -1042,9 +1023,10 @@ def bench():
 
 
 def winter_trees():
-    """Places a bare tree, or one covered with frost in the rich part of the zone"""
-    bare, frosted = [bare_tree(k) for k in range(3)], art.frosted_trees()
-    return lambda level, k, position, angle, key: place(level, frosted[k % 2] if hypot(*(np.array(position[:2]) - STOP)) < 95 else bare[k], position, angle, key)
+    """Places a bare tree, or a much richer one near the start"""
+    bare, rich = [bare_tree(k) for k in range(3)], art.winter_trees()
+    turn = lambda p: int(abs(p[0] * 7 + p[1] * 13)) % len(rich)
+    return lambda level, k, position, angle, key: place(level, rich[turn(position)] if hypot(*(np.array(position[:2]) - STOP)) < 100 else bare[k], position, angle, key)
 
 
 def furnish_the_yards(level, on_ground, houses):
@@ -1377,7 +1359,7 @@ def far_town():
 
 # ---------------------------------------------------------------- Magic: the sky, the rift and what came out of it
 
-SUN = (-15, 0, 38)    # The angles of the sun's entity: a low sun in the south-east
+SUN = (-12, 0, 38)    # The angles of the sun's entity: a low sun in the south-east
 TO_SUN = np.array([sin(radians(SUN[2])) * cos(radians(SUN[0])), -cos(radians(SUN[2])) * cos(radians(SUN[0])), -sin(radians(SUN[0]))])
 SKY_LOW = -20.0       # The sky's picture goes from this many degrees below the horizon up to the zenith
 RIFT_HEIGHT, RIFT_SIZE, RIFT_TILT = 235, 560, 42.0
@@ -1399,84 +1381,12 @@ def ramp(x, stops):
     return np.stack([np.interp(x, places, colors[:, k]) for k in range(3)], -1)
 
 
-def paint_sky(way):
-    """The color of the sky in a direction: dusk, violet clouds with lit edges, stars, a northern light"""
-    x, y, z = way[..., 0], way[..., 1], way[..., 2]
-    up = np.degrees(np.arcsin(np.clip(z, -1, 1)))
-    flat = np.maximum(np.hypot(x, y), 1e-6)
-    near = (x * TO_SUN[0] + y * TO_SUN[1]) / flat / hypot(*TO_SUN[:2]) * .5 + .5    # 1 on the side of the sun
-    warm = ramp(up, [(-8, (.80, .47, .46)), (0, (1.0, .66, .47)), (7, (.98, .56, .52)), (17, (.76, .40, .62)), (34, (.42, .27, .60)), (58, (.20, .16, .43)), (90, (.10, .09, .29))])
-    cold = ramp(up, [(-8, (.42, .37, .58)), (0, (.62, .50, .72)), (7, (.54, .42, .70)), (17, (.39, .31, .63)), (34, (.24, .21, .52)), (58, (.14, .13, .39)), (90, (.09, .08, .28))])
-    side = smooth(.25, 1.0, near)[..., None]
-    rgb = cold * (1 - side) + warm * side
-    # The glow around the sun
-    sun = np.clip(way @ TO_SUN, -1, 1)
-    rgb += np.exp((sun - 1) * 26)[..., None] * np.array([.42, .24, .04]) + np.exp((sun - 1) * 900)[..., None] * np.array([1.0, .9, .6])
-
-    # The northern light: curtains with soft folds
-    angle = np.arctan2(x, y)
-    fold = 5 * np.sin(angle * 3.1 + .6) + 3 * np.sin(angle * 7.3 + 2) + 1.4 * np.sin(angle * 17)
-    for low, height, power in ((19, 17, .36), (31, 21, .22)):
-        lift = up - low - fold
-        curtain = smooth(-1.5, 1.5, lift) * np.exp(-np.maximum(lift, 0) / height * 2.2) * (.72 + .28 * np.sin(angle * 61 + 4 * np.sin(angle * 9)))
-        curtain *= smooth(.62, .2, near) * power
-        rgb += curtain[..., None] * ramp(lift, [(0, (.15, 1.0, .72)), (9, (.20, .70, .85)), (20, (.55, .30, .95))])
-
-    # Clouds lie on a flat layer; their edges on the side of the sun are lit
-    t = dict(size=1024, extent=1024, tile=True)
-    if not CLOUDS:
-        CLOUDS.extend((fbm(300, 901, 6, **t), fbm(420, 911, 4, **t), fbm(420, 917, 4, **t)))
-    lumps, wx, wy = CLOUDS
-    px, py = x / (np.maximum(z, 0) + .13) * .16, y / (np.maximum(z, 0) + .13) * .16
-    bend = .06
-    qx, qy = px + bend * sample(wx, px * .7, py * .7), py + bend * sample(wy, px * .7, py * .7)
-    thick = lambda dx, dy: sample(lumps, qx + dx, qy + dy) + .45 * sample(lumps, (qx + dx) * 2.7 + .3, (qy + dy) * 2.7)
-    here = thick(0, 0)
-    lit = np.clip((here - thick(TO_SUN[0] * .022, TO_SUN[1] * .022)) * 1.5 + .38, 0, 1)
-    lit = .45 * lit + .55 * np.clip(np.round(lit * 4) / 4 + .12 * (lit * 4 - np.round(lit * 4)), 0, 1)    # Strokes of a brush
-    cover = smooth(.02, .30, here) * smooth(-1, 5, up) * (1 - .55 * smooth(45, 85, up))
-    shade = cold * .62 * (1 - side) + ramp(up, [(0, (.62, .32, .50)), (15, (.44, .22, .50)), (40, (.24, .15, .44)), (90, (.13, .10, .33))]) * side
-    light = ramp(near, [(0, (.56, .47, .84)), (.5, (.86, .50, .80)), (.8, (1.0, .60, .60)), (1, (1.0, .78, .52))])
-    light = light * (1 - .35 * smooth(20, 70, up)[..., None])
-    cloud = shade * (1 - lit[..., None]) + light * lit[..., None]
-    a = cover[..., None] * .93
-    return np.clip(rgb * (1 - a) + cloud * a, 0, 1), cover
-
-
-CLOUDS = []
-
-
 def make_sky():
-    w, h = 4096, 1536
-    turn = (np.arange(w) + .5) / w * 2 * pi
-    up = np.radians(90 - (np.arange(h) + .5) / h * (90 - SKY_LOW))
-    turn, up = np.meshgrid(turn, up)
-    way = np.stack([np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)], -1)
-    rgb, cover = paint_sky(way)
-    rng = np.random.default_rng(921)
-    stars = np.zeros((h, w))
-    z = rng.uniform(.25, 1, 2600)
-    for a, b, p in zip(rng.uniform(0, w, 2600), (90 - np.degrees(np.arcsin(z))) / (90 - SKY_LOW) * h, rng.uniform(0, 1, 2600) ** 5):
-        i, j, wide = int(a), int(min(b, h - 3)), max(1, round(1 / max(.12, cos(radians(90 - b / h * (90 - SKY_LOW))))))
-        stars[j:j + (2 if p > .4 else 1), max(0, i - wide // 2):i + wide // 2 + 1] = .25 + .75 * p
-    rgb += (stars * (1 - cover) * smooth(12, 40, np.degrees(up)))[..., None] * np.array([.85, .88, 1.0])
-    rgb += rng.uniform(-1, 1, (h, w, 1)) / 255    # Against bands in the smooth parts
-    Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / 'sky_dome_emissive.jpg', quality=91, subsampling=0)
+    """The pictures of the sky come from scans/bake.py"""
     write_material('sky_dome', {'baseColor.color': [0.0, 0.0, 0.0, 1.0], 'specularF0.factor': 0.0, 'roughness.factor': 1.0, 'emissive.enable': True,
                                 'emissive.color': [1.0, 1.0, 1.0, 1.0], 'emissive.intensity': 3.0, 'general.castShadows': False, 'general.enableShadows': False,
                                 'general.enableDirectionalLights': False, 'general.enablePunctualLights': False, 'general.enableAreaLights': False,
                                 'general.enableIBL': False}, {'emissive': 'sky_dome_emissive.jpg'})
-
-    # The light of this sky on everything. Its picture holds linear values, and snow lights from below
-    w, h = 512, 256
-    turn = (.5 - (np.arange(w) + .5) / w) * 2 * pi
-    up = np.radians(90 - (np.arange(h) + .5) / h * 180)
-    turn, up = np.meshgrid(turn, up)
-    rgb, _ = paint_sky(np.stack([np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)], -1))
-    rgb = rgb ** 2.2
-    rgb = rgb * .5 + (rgb @ np.array([.30, .59, .11]))[..., None] * .5  # Shadows on the snow stay calm
-    below = smooth(0, -6, np.degrees(up))[..., None]
-    save_rgb('sky_iblglobalcm.png', rgb * (1 - below) + np.array([.21, .18, .24]) * below)
 
 
 def sky_dome():
@@ -2186,7 +2096,7 @@ def furnish_with_magic(level, on_ground):
             'Enabled': True, 'FogColor': [.44, .34, .62], 'FogStartDistance': 60.0, 'FogEndDistance': 900.0, 'FogDensityClamp': .42, 'FogMode': 0,
             'UseNoiseTextureShaderOption': False, 'EnableFogLayerShaderOption': False}}}),
         ('AZ::Render::EditorHDRColorGradingComponent', {'Controller': {'Configuration': {
-            'Enabled': True, 'ColorGradingContrast': 16.0, 'ColorGradingPreSaturation': 20.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
+            'Enabled': True, 'ColorGradingContrast': 10.0, 'ColorGradingPreSaturation': 20.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
             'SplitToneWeight': .30, 'SplitToneShadowsColor': [.44, .40, .60], 'SplitToneHighlightsColor': [.58, .51, .43]}}})])
     place(level, sky_dome(), (0, 0, 0))
     place(level, rift_sky(), on_ground(*RIFT))
@@ -2384,7 +2294,7 @@ def make_level():
     sky = level.add('Sky', [('AZ::Render::EditorImageBasedLightComponent', SKY_LIGHT)], (0, 0, -50))
     level.add('Sun', [
         ('AZ::Render::EditorDirectionalLightComponent', {'Controller': {'Configuration': {
-            'Color': [1.0, .70, .42], 'Intensity': 3.4, 'CameraEntityId': '', 'ShadowFarClipDistance': 150.0, 'ShadowmapSize': 'Size2048', 'SplitRatio': .95,
+            'Color': [1.0, .70, .42], 'Intensity': 2.9, 'CameraEntityId': '', 'ShadowFarClipDistance': 150.0, 'ShadowmapSize': 'Size2048', 'SplitRatio': .95,
             'ShadowFilterMethod': 1, 'PcfFilteringSampleCount': 32, 'CascadeBlendingEnabled': True}}})], (0, 0, 0), SUN, parent=sky)
 
     # The player starts by the bus stop, on its solid floor, and looks at the town
@@ -2488,7 +2398,7 @@ def make_level():
 
 SKY_IMAGES = {f'{kind}ImageAsset': asset(f'{ZONE}/sky_iblglobalcm.png', sub_id, f'{ZONE}/sky_ibl{kind}.png.streamingimage')
               for kind, sub_id in (('specular', 2000), ('diffuse', 3000))}
-SKY_LIGHT = {'Controller': {'Configuration': {**SKY_IMAGES, 'exposure': .6}}, **SKY_IMAGES, 'exposure': .6}
+SKY_LIGHT = {'Controller': {'Configuration': {**SKY_IMAGES, 'exposure': .3}}, **SKY_IMAGES, 'exposure': .3}
 
 
 def check_way():
@@ -2511,9 +2421,6 @@ if __name__ == '__main__':
         Image.fromarray((np.clip(mask, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / f'zone1_{name}_gsi8.png', optimize=True)
     make_macro_color()
     make_ground()
-    make_facade()
-    make_facade('facade_ochre', (.62, .42, .29), (.74, .66, .54), 311)
-    make_facade('facade_blue', (.70, .70, .67), (.24, .45, .56), 313)
     make_signs()
     make_mosaic()
     make_building_materials()

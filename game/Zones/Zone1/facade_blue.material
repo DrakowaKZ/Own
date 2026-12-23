@@ -2,19 +2,19 @@
     "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
     "materialTypeVersion": 5,
     "propertyValues": {
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
         "emissive.enable": true,
-        "emissive.intensity": 1.5,
+        "emissive.intensity": 2.2,
         "emissive.color": [
             1.0,
             1.0,
             1.0,
             1.0
         ],
-        "roughness.lowerBound": 0.0,
-        "roughness.upperBound": 1.0,
-        "baseColor.textureMap": "./facade_blue_basecolor.png",
-        "normal.textureMap": "./facade_blue_normal.png",
-        "roughness.textureMap": "./facade_blue_roughness.png",
-        "emissive.textureMap": "./facade_blue_emissive.png"
+        "baseColor.textureMap": "./facade_blue_basecolor.jpg",
+        "normal.textureMap": "./facade_blue_normal.jpg",
+        "roughness.textureMap": "./facade_blue_roughness.jpg",
+        "emissive.textureMap": "./facade_blue_emissive.jpg"
     }
 }

@@ -29,77 +29,6 @@ def shade(color, k):
     return tuple(int(np.clip(c * k, 0, 1) * 255) for c in color) + (255,)
 
 
-def leaf(draw, x, y, way, size, color, rng):
-    """A pointed leaf with a light and a dark half"""
-    c, s = cos(way), sin(way)
-    turn = lambda q: (x + q[0] * c - q[1] * s, y + q[0] * s + q[1] * c)
-    t = np.linspace(0, 1, 9)
-    wide = size * .30 * np.sin(pi * t ** .8)
-    spine = size * .10 * rng.uniform(-1, 1) * np.sin(pi * t)
-    for sign, k in ((1, 1.12), (-1, .78)):
-        rim = [turn((size * a, b + sign * w)) for a, b, w in zip(t, spine, wide)]
-        draw.polygon(rim + [turn((size * a, b)) for a, b in zip(t[::-1], spine[::-1])], fill=shade(color, k * rng.uniform(.9, 1.1)))
-
-
-def make_leaves(name, colors, bark, seed, power, small=1.0):
-    """Four twigs full of leaves. colors: from the shadow to the light"""
-    n, rng = 2048, np.random.default_rng(seed)
-    sheet = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(sheet)
-    half = n // 2
-    for cell in range(4):
-        x0, y0 = cell % 2 * half + half / 2, cell // 2 * half + half - 20
-
-        def twig(x, y, way, length, width):
-            steps = int(length / 26)
-            for k in range(steps):
-                nx, ny = x + 26 * cos(way), y + 26 * sin(way)
-                draw.line((x, y, nx, ny), shade(bark, rng.uniform(.8, 1.2)), max(3, int(width * (1 - k / steps))))
-                x, y = nx, ny
-                way += rng.normal(0, .10)
-                if width > 8 and k > 2 and k % 3 == 0:
-                    side = 1 if k % 2 else -1
-                    twig(x, y, way + side * rng.uniform(.5, .95), length * rng.uniform(.30, .48) * (1.2 - k / steps * .6), width * .55)
-                if width <= 8 or k > steps * .4:
-                    for side in (-1, 1):
-                        mix = rng.uniform() ** 1.2 * (len(colors) - 1)
-                        i = min(int(mix), len(colors) - 2)
-                        color = np.array(colors[i]) * (1 - mix + i) + np.array(colors[i + 1]) * (mix - i)
-                        leaf(draw, x, y, way + side * rng.uniform(.4, 1.3), rng.uniform(52, 84) * small, color, rng)
-
-        limit = Image.new('L', (n, n), 0)
-        ImageDraw.Draw(limit).rectangle((cell % 2 * half + 4, cell // 2 * half + 4, cell % 2 * half + half - 5, cell // 2 * half + half - 5), fill=255)
-        keep = sheet.copy()
-        twig(x0, y0, -pi / 2 + rng.uniform(-.1, .1), 840, 16)
-        sheet.paste(Image.composite(sheet, keep, limit))
-        draw = ImageDraw.Draw(sheet)
-    middle = np.mean(colors, 0)
-    cut_out(name, sheet.resize((1024, 1024), Image.LANCZOS), middle, **{'emissive.enable': True, 'emissive.color': [1.0, 1.0, 1.0, 1.0], 'emissive.intensity': power})
-
-
-def make_frost_twigs():
-    n, rng = 2048, np.random.default_rng(71)
-    sheet = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-    draw, half = ImageDraw.Draw(sheet), n // 2
-    for cell in range(4):
-        def twig(x, y, way, length, width):
-            steps = max(2, int(length / 22))
-            for k in range(steps):
-                nx, ny = x + 22 * cos(way), y + 22 * sin(way)
-                w = max(4, int(width * (1 - .7 * k / steps)))
-                draw.line((x + 3, y + 3, nx + 3, ny + 3), (118, 112, 142, 255), w)
-                draw.line((x, y, nx, ny), shade((.90, .93, 1.0), rng.uniform(.88, 1.0)), w)
-                for _ in range(3):    # Needles of frost
-                    a, d = way + rng.choice((-1, 1)) * rng.uniform(.6, 1.5), rng.uniform(8, 20)
-                    draw.line((nx, ny, nx + d * cos(a), ny + d * sin(a)), shade((.88, .92, 1.0), rng.uniform(.85, 1.0)), 4)
-                x, y = nx, ny
-                way += rng.normal(0, .13)
-                if length > 90 and k and k % 2 == 0:
-                    twig(x, y, way + (1 if k % 4 else -1) * rng.uniform(.45, .9), length * rng.uniform(.32, .5) * (1.15 - k / steps * .6), width * .6)
-        twig(cell % 2 * half + half / 2, cell // 2 * half + half - 12, -pi / 2, 800, 15)
-    cut_out('frost_twigs', sheet.resize((1024, 1024), Image.LANCZOS), (.80, .83, .92))
-
-
 def make_feather_grass():
     """The feather grass of the steppe: thin stems, silver and gold plumes"""
     n, rng = 2048, np.random.default_rng(73)
@@ -127,11 +56,8 @@ def make_feather_grass():
 
 
 def make_pictures():
-    make_leaves('leaves_crimson', [(.30, .01, .05), (.62, .03, .07), (.86, .10, .09), (1.0, .34, .16)], (.13, .08, .08), 61, .8)
-    make_leaves('leaves_gold', [(.52, .20, .03), (.86, .42, .05), (1.0, .66, .14), (1.0, .85, .42)], (.14, .09, .07), 62, .8)
-    make_frost_twigs()
     make_feather_grass()
-    for name, color, power in (('petal_crimson', [.80, .06, .08], .7), ('petal_gold', [1.0, .52, .10], .9), ('snowflake', [.95, .97, 1.0], .4)):
+    for name, color, power in (('snowflake', [.95, .97, 1.0], .4),):
         z.write_material(name, {'baseColor.color': [*color, 1.0], 'roughness.factor': .8, 'emissive.enable': True, 'emissive.color': [*color, 1.0], 'emissive.intensity': power,
                                 'general.doubleSided': True, 'general.castShadows': False}, {})
     z.write_material('lamp_glass', {'baseColor.color': [1.0, .72, .38, 1.0], 'emissive.enable': True, 'emissive.color': [1.0, .55, .20, 1.0], 'emissive.intensity': 3.4, 'roughness.factor': .3}, {})
@@ -228,16 +154,57 @@ def tree(name, leaves, height, seed, spread=1.0, density=1.0, base=(0, 0, 0), s=
         for _ in range(2):
             if rng.uniform() > density:
                 continue
-            up = unit(way * .8 + rng.normal(0, .5, 3) + (0, 0, .15 if leaves == 'frost_twigs' else -.10))
+            up = unit(way * .9 + rng.normal(0, .42, 3) + (0, 0, .25))
             side = unit(np.cross(up, rng.normal(0, 1, 3)))
-            card(s, leaves, q, up, side, rng.uniform(.95, 1.5) * (height / 8) ** .5, int(rng.integers(4)), unit(q - center) + (0, 0, .35), rng.uniform(-.15, .15))
+            card(s, leaves, q, up, side, rng.uniform(1.0, 1.7) * (height / 8) ** .5, int(rng.integers(4)), unit(q - center) + (0, 0, .35), rng.uniform(-.15, .15))
     if solid:
         s.collide(base + (0, 0, 2), (.5, .5, 5))
     return s
 
 
-def frosted_trees():
-    return [tree('frost_tree_0', 'frost_twigs', 9.0, 1604, density=.7), tree('frost_tree_1', 'frost_twigs', 7.5, 1605, 1.15, .7)]
+def fir(name, height, seed, base=(0, 0, 0), s=None, solid=True):
+    """A fir under snow. A bough is a folded picture: snow above, dark needles below"""
+    s, rng, base = s or z.Shape(name), np.random.default_rng(seed), np.asarray(base, float)
+    lean = np.array([rng.uniform(-.02, .02), rng.uniform(-.02, .02), 1])
+    path = [base + lean * h for h in np.linspace(-.3, height * .97, 8)]
+    tube(s, 'bark', path, list(np.linspace(height * .019, .012, 8)), 9, .9)
+    h, turn = height * .06, 0
+    while h < height * .95:
+        t = h / height
+        reach = height * .25 * (1 - t) ** .88 + .18
+        count = max(4, int(round(8 - 4 * t)))
+        for j in range(count):
+            turn += 2 * pi / count + rng.normal(0, .16)
+            size = reach * rng.uniform(.80, 1.14)
+            out, side = np.array([cos(turn), sin(turn), 0]), np.array([-sin(turn), cos(turn), 0])
+            rise, sag = .12 - .42 * (1 - t) + rng.normal(0, .06), .30 - .10 * t    # Low boughs hang, high ones reach up
+            u, v = int(rng.integers(2)) * .5, int(rng.integers(2)) * .5
+            root = base + lean * (h + rng.uniform(-.14, .14) * height / 10)
+            points, uvs, normals = [], [], []
+            for k in range(4):
+                f = k / 3
+                spine = root + size * (out * (f - .06 * f * f) + np.array([0, 0, rise * f - sag * f * f + .16 * f ** 3]))
+                for w in (-1, 0, 1):    # Folded like a roof, so that it is also seen from the side
+                    points.append(spine + side * w * size * .56 - np.array([0, 0, abs(w) * size * (.20 + .06 * f)]))
+                    uvs.append((u + .25 + w * .235, v + .496 - f * .490))
+                    normals.append(unit(out * .55 + side * w * .5 + (0, 0, .85)))
+            faces = [q for k in range(3) for i in (0, 1) for n in (k * 3 + i,) for q in ((n, n + 1, n + 4), (n, n + 4, n + 3))]
+            a, b, c = (np.asarray(points[i]) for i in faces[0])
+            if np.cross(b - a, c - a)[2] < 0:
+                faces = [q[::-1] for q in faces]
+            add(s, 'fir_snow', points, normals, uvs, faces)
+            add(s, 'fir_green', [p - (0, 0, .015) for p in points], [unit(out * .8 + n * (1, 1, -.5)) for n in normals], uvs, [q[::-1] for q in faces])
+        h += height * (.040 + .012 * (1 - t)) * rng.uniform(.88, 1.12)
+    for a in (0, pi / 2):    # The tip
+        card(s, 'fir_snow', base + lean * height * .90, unit(lean), np.array([cos(a), sin(a), 0]), height * .12, 0, (0, 0, 1))
+    if solid:
+        s.collide(base + (0, 0, 2), (.6, .6, 5))
+    return s
+
+
+def winter_trees():
+    """Firs and bare trees, as around Astana"""
+    return [fir('fir_0', 13.0, 1701), tree('bare_0', 'twigs_bare', 10.0, 1604, density=.55), fir('fir_1', 9.5, 1702), fir('fir_2', 6.0, 1703), tree('bare_1', 'twigs_frost', 8.5, 1605, 1.1, .55)]
 
 
 def read_scan(name, material):
@@ -385,8 +352,8 @@ def bus_stop():
 
 
 def flying_island(k):
-    """A piece of the town that broke off and rose: rocks, a slab of the road, a tree in bloom, crystals below"""
-    size, blooms = ((3.6, 'leaves_crimson'), (5.0, 'leaves_gold'), (2.4, None), (1.6, None))[k]
+    """A piece of the town that broke off and rose: rocks, a slab of the road, a fir, crystals below"""
+    size, grows = ((3.6, True), (5.0, True), (2.4, None), (1.6, None))[k]
     s, rng = z.Shape(f'flying_island_{k}'), np.random.default_rng(1500 + k)
     count = (9, 13, 6, 4)[k]
     for j in range(count):    # Rocks get smaller to the bottom
@@ -398,8 +365,9 @@ def flying_island(k):
     if k < 3:
         s.box('road_top', (size * .1, 0, -.05), (size * 1.25, size * .95, .22), 24 * k, 4, solid=False)
         s.box('concrete', (size * .1, 0, -.32), (size * 1.2, size * .9, .34), 24 * k, 4, solid=False)
-    if blooms:
-        tree('', blooms, size * 1.7, 1510 + k, base=(-size * .15, size * .2, -.1), s=s, solid=False)
+    if grows:
+        fir('', size * 1.7, 1510 + k, (-size * .15, size * .2, -.1), s, False)
+        fir('', size * 1.0, 1515 + k, (size * .35, size * .3, -.1), s, False)
     for j in range((4, 5, 3, 2)[k]):
         a = 2 * pi * j / (4, 5, 3, 2)[k]
         z.spike(s, np.array([size * .30 * cos(a), size * .30 * sin(a), -size * 1.15]), (cos(a) * .45, sin(a) * .45, -1), size * rng.uniform(.5, .85), size * .075, 1520 + 9 * k + j)
@@ -409,19 +377,15 @@ def flying_island(k):
     return s
 
 
-def petals():
-    """One bent petal for each color and a cloud of snowflakes; the game moves them (AmbienceComponents.cpp)"""
-    for name, size in (('petal_crimson', .055), ('petal_gold', .045)):
-        s = z.Shape(name)
-        add(s, name, np.array([(-1, 0, 0), (-.2, -.55, .18), (.9, -.12, .05), (.9, .12, .05), (-.2, .55, .18)]) * size, [(0, 0, 1)] * 5, [(0, 0)] * 5, [(0, 1, 2), (0, 2, 3), (0, 3, 4)])
-        yield s
+def snowfall():
+    """A cloud of snowflakes; the game moves copies of it (AmbienceComponents.cpp)"""
     s, rng = z.Shape('snowflakes'), np.random.default_rng(81)
     for _ in range(420):
         p, a, b = rng.uniform(-6, 6, 3), unit(rng.normal(0, 1, 3)), unit(rng.normal(0, 1, 3))
         b = unit(b - a * (a @ b))
         r = rng.uniform(.006, .015)
         add(s, 'snowflake', [p + a * r, p + b * r, p - a * r, p - b * r], [(0, 0, 1)] * 4, [(0, 0)] * 4, [(0, 1, 2), (0, 2, 3)])
-    yield s
+    return s
 
 
 def feather_field(name, center, reach, count, free, seed):
@@ -483,16 +447,16 @@ def dress_the_stop(level, on_ground):
     for k, (x, y) in enumerate(((13.5, -7.6), (31, -9.2))):
         z.place(level, Scan('manhole', 0), on_ground(*near(x, y), .02), 30 * k, f'stop_manhole_{k + 1}')
 
-    trees = [tree('bloom_tree_0', 'leaves_crimson', 8.5, 1601), tree('bloom_tree_1', 'leaves_gold', 9.5, 1602), tree('bloom_tree_2', 'leaves_crimson', 6.5, 1603, 1.2),
-             *frosted_trees()]
+    trees = winter_trees()
     taken = []
 
     def plant(p, kind, turn, key):
         taken.append(p)
         z.place(level, trees[kind], on_ground(*p), turn, key)
 
-    for k, (x, y, kind) in enumerate(((-9.5, 9.5, 0), (10.5, 9.0, 1), (24, 14, 2), (-24, 12, 1), (3, 17, 3), (-14, 20, 4), (38, 8, 0), (18, 24, 1), (52, 12, 4), (33, 25, 0),
-                                      (16, -21, 1), (32, -24, 0), (-6, -24, 2), (48, -25, 1), (62, -22, 2), (-26, -26, 4), (76, -14, 0), (70, 8, 1))):
+    for k, (x, y, kind) in enumerate(((-10, 10, 0), (11, 10, 2), (24, 14, 0), (-24, 12, 0), (3, 17, 1), (-14, 20, 2), (38, 8, 2), (18, 24, 0), (52, 12, 0), (33, 25, 0), (27, 18, 3), (-19, 15, 3),
+                                      (16, -21, 0), (32, -24, 2), (-6, -24, 0), (48, -25, 0), (62, -22, 2), (-26, -26, 0), (76, -14, 0), (70, 8, 0), (21, -25, 3), (37, -29, 0), (10, -27, 2),
+                                      (54, -30, 0), (-12, -29, 3), (44, 13, 3), (60, 17, 2))):
         q = near(x, y)
         for step in range(60):
             if free(q, 1.2) and all(hypot(*(q - o)) > 4.5 for o in taken):
@@ -529,10 +493,9 @@ def dress_the_stop(level, on_ground):
         p = near(x, y)
         floating(level, islands[kind], on_ground(*p, up), a, f'stop_island_{k + 1}', height, seconds, (.6, -.4, 1.2, 2.5)[kind])
         if kind < 3:
-            z.light(level, f'Island light {k + 1}', on_ground(*p, up - (7, 10, 5)[kind]), z.VIOLET, (80, 150, 40)[kind], (18, 24, 14)[kind])
+            z.light(level, f'Island light {k + 1}', on_ground(*p, up - (7, 10, 5)[kind]), z.VIOLET, (50, 90, 28)[kind], (18, 24, 14)[kind])
     z.light(level, 'Stop light', (stop[0], stop[1] + 1.7, deck + 2.75), [1.0, .58, .24], 55, 9)
     z.light(level, 'Stop light 2', (stop[0] - 3, stop[1] + 1.2, deck + 2.7), [1.0, .58, .24], 22, 7)
 
-    for shape in petals():
-        shape.save()
-    level.add('Drifting petals', [z.wrap({'$type': 'MultiplayerSample::DriftComponent', 'Petals': 150})])
+    snowfall().save()
+    level.add('Falling snow', [z.wrap({'$type': 'MultiplayerSample::DriftComponent', 'Petals': 0})])
