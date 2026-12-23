@@ -9,6 +9,7 @@
 
 #include <Source/Components/AttachPlayerWeaponComponent.h>
 #include <Source/Components/NetworkAnimationComponent.h>
+#include <Source/Components/Powers/PlayerPowersComponent.h>
 #include <Source/MatchRules.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
@@ -276,6 +277,15 @@ namespace MultiplayerSample
     void PlayerArsenalComponentController::ProcessInput(Multiplayer::NetworkInput& input, float deltaTime)
     {
         const auto* arsenalInput = input.FindComponentInput<PlayerArsenalComponentNetworkInput>();
+
+        const auto* powers = GetEntity()->FindComponent<PlayerPowersComponent>();
+        if (powers != nullptr && powers->IsDown())
+        {
+            SetIsAttacking(false);
+            SetIsAttackQueued(false);
+            SetComboSecondsLeft(0.0f);
+            return;
+        }
 
         if (GetIsAttacking())
         {

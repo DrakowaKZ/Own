@@ -222,6 +222,18 @@ namespace MultiplayerSample
             playerInput->m_sprint = false;
         }
 
+        // A defeated player lies on the ground
+        const bool isDown = GetParent().GetPlayerPowersComponent() != nullptr && GetParent().GetPlayerPowersComponent()->IsDown();
+        if (isDown)
+        {
+            playerInput->m_forwardAxis = StickAxis(0.0f);
+            playerInput->m_strafeAxis = StickAxis(0.0f);
+            playerInput->m_sprint = false;
+            playerInput->m_jump = false;
+            playerInput->m_crouch = false;
+        }
+        GetNetworkAnimationComponentController()->ModifyActiveAnimStates().SetBit(aznumeric_cast<uint32_t>(CharacterAnimState::Dying), isDown);
+
 #if AZ_TRAIT_CLIENT
         if (IsNetEntityRoleAutonomous() && IsWaitingForPlace(deltaTime))
         {

@@ -37,6 +37,11 @@ namespace MultiplayerSample
         void OnDeactivate(Multiplayer::EntityIsMigrating entityIsMigrating) override;
 
         bool IsShielded() const;
+        //! Lost all health and lies on the ground. Only in the open world, because a match has its own rules.
+        bool IsDown() const;
+
+        //! Everybody with powers in this process.
+        static const AZStd::vector<PlayerPowersComponent*>& GetAll();
 
 #if AZ_TRAIT_CLIENT
         void PlayCast(PowerId power, uint16_t castId, const AZ::Vector3& origin, const AZ::Vector3& target);
@@ -69,6 +74,11 @@ namespace MultiplayerSample
 
         bool IsDashing() const;
 
+#if AZ_TRAIT_SERVER
+        //! The player lost health and has this much left.
+        void OnHurt(float health);
+#endif
+
     private:
         //! AZ::InputEventNotificationBus interface
         void OnPressed(float value) override;
@@ -87,6 +97,14 @@ namespace MultiplayerSample
         };
 
         void UpdateServerPowers();
+
+        //! Heals after a fight, remembers the last quiet place, and brings a defeated player back there.
+        void UpdateRecovery(float deltaTime);
+        void GetUp();
+
+        float m_secondsSinceHurt = 1000.0f;
+        float m_quietSeconds = 0.0f;
+        AZ::Vector3 m_quietPlace = AZ::Vector3::CreateZero();
 
         AZStd::vector<PowerProjectile> m_projectiles;
         AZStd::vector<Strike> m_strikes;

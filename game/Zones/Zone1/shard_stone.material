@@ -1,0 +1,20 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.82,
+        "uv.tileU": 0.8,
+        "uv.tileV": 0.8,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 3.6,
+        "baseColor.textureMap": "./shard_stone_basecolor.png",
+        "normal.textureMap": "./shard_stone_normal.png",
+        "emissive.textureMap": "./shard_stone_emissive.png"
+    }
+}

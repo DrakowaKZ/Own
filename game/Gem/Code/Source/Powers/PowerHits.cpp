@@ -7,6 +7,7 @@
 
 #include <Source/Powers/PowerHits.h>
 
+#include <Source/Components/Enemies/EnemyComponent.h>
 #include <Source/Components/NetworkHealthComponent.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/Powers/PlayerPowersComponent.h>
@@ -123,6 +124,10 @@ namespace MultiplayerSample
         const bool isSlash = power.m_kind == PowerKind::Slash;
         const float minCosine = AZ::Cos(AZ::DegToRad(power.m_halfAngle));
 
+        AZ::Entity* attacker = nullptr;
+        AZ::ComponentApplicationBus::BroadcastResult(attacker, &AZ::ComponentApplicationBus::Events::FindEntity, attackerId);
+        const bool isEnemyAttack = attacker != nullptr && attacker->FindComponent<EnemyComponent>() != nullptr;
+
         // One entity can have several colliders, but gets hit once. Attackers never hit themselves.
         AZStd::unordered_set<AZ::EntityId> hitEntities{ attackerId };
         for (const AzPhysics::SceneQueryHit& hit : result.m_hits)
@@ -135,6 +140,13 @@ namespace MultiplayerSample
             AZ::Entity* entity = nullptr;
             AZ::ComponentApplicationBus::BroadcastResult(entity, &AZ::ComponentApplicationBus::Events::FindEntity, hit.m_entityId);
             if (entity == nullptr || entity->GetTransform() == nullptr)
+            {
+                continue;
+            }
+
+            // Enemies don't hurt each other
+            auto* enemy = entity->FindComponent<EnemyComponent>();
+            if (enemy != nullptr && isEnemyAttack)
             {
                 continue;
             }
@@ -174,11 +186,18 @@ namespace MultiplayerSample
                     controller->HandleApplyImpulse(nullptr, pushVelocity, /*external=*/true);
                 }
             }
+            if (enemy != nullptr)
+            {
+                if (auto* controller = static_cast<EnemyComponentController*>(enemy->GetController()))
+                {
+                    controller->OnHit(attackerId, power.m_damage * strength, pushVelocity);
+                }
+            }
             if (isHit)
             {
-                // Players stand on their position, so aim for the body
-                const bool isPlayer = entity->FindComponent<NetworkPlayerMovementComponent>() != nullptr;
-                hitPositions.push_back(center + offset + AZ::Vector3::CreateAxisZ(isPlayer ? 1.1f : 0.0f));
+                // Players and enemies stand on their position, so aim for the body
+                const bool isStanding = enemy != nullptr || entity->FindComponent<NetworkPlayerMovementComponent>() != nullptr;
+                hitPositions.push_back(center + offset + AZ::Vector3::CreateAxisZ(isStanding ? 1.1f : 0.0f));
             }
         }
         return hitPositions;

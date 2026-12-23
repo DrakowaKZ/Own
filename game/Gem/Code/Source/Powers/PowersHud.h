@@ -18,6 +18,8 @@ namespace MultiplayerSample
         void Create();
         void Destroy();
         void Update(float energy, const AZStd::array<float, PowerCount>& cooldowns);
+        //! health: from 0 to 1
+        void UpdateHealth(float health, bool isDown, float deltaTime);
 
     private:
         struct Slot
@@ -29,6 +31,14 @@ namespace MultiplayerSample
 
         HudCanvas m_canvas;
         AZ::EntityId m_energyFill;
+        AZ::EntityId m_healthFill;
+        AZ::EntityId m_healthTrail; //!< Shows for a moment how much was lost
+        AZ::EntityId m_pain;
+        AZ::EntityId m_downText;
+        float m_shownHealth = 1.0f;
+        float m_lastHealth = 1.0f;
+        float m_painAmount = 0.0f;
+        float m_downAmount = 0.0f;
         AZStd::array<Slot, PowerCount> m_slots;
     };
 }

@@ -79,8 +79,12 @@ set(FILES
     Source/Arsenal/ArsenalTypes.h
     Source/Components/Arsenal/PlayerArsenalComponent.cpp
     Source/Components/Arsenal/PlayerArsenalComponent.h
+    Source/Components/Enemies/EnemyComponent.cpp
+    Source/Components/Enemies/EnemyComponent.h
     Source/Components/Powers/PlayerPowersComponent.cpp
     Source/Components/Powers/PlayerPowersComponent.h
+    Source/Enemies/EnemyTypes.cpp
+    Source/Enemies/EnemyTypes.h
     Source/MatchRules.h
     Source/Powers/PowerHits.cpp
     Source/Powers/PowerHits.h

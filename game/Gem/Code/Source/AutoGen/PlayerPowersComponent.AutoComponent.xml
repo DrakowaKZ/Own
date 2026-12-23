@@ -22,6 +22,8 @@
     <NetworkProperty Type="uint16_t" Name="CastCount" Init="0" ReplicateFrom="Authority" ReplicateTo="Autonomous" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Number of casts, used to match a projectile with its explosion" />
     <NetworkProperty Type="float" Name="ShieldSecondsLeft" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Seconds left in the current shield" />
 
+    <NetworkProperty Type="float" Name="DownSecondsLeft" Init="0.0f" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="true" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Seconds until a defeated player gets up again" />
+
     <RemoteProcedure Name="RPC_PowerCast" InvokeFrom="Authority" HandleOn="Client" IsPublic="false" IsReliable="true" GenerateEventBindings="false" Description="Shows a cast to everyone but the caster, who already predicted it">
         <Param Type="uint8_t" Name="Power" />
         <Param Type="uint16_t" Name="CastId" />

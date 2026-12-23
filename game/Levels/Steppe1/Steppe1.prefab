@@ -1559,6 +1559,16 @@
                     "Entity_[93972173704846]",
                     "Entity_[60678197942894]",
                     "Entity_[134350175243313]",
+                    "Entity_[123517944269465]",
+                    "Entity_[88635417224916]",
+                    "Entity_[25697550229237]",
+                    "Entity_[74851422205422]",
+                    "Entity_[113779726727720]",
+                    "Entity_[140474468185602]",
+                    "Entity_[111219134366026]",
+                    "Entity_[82740011839789]",
+                    "Entity_[139140579382538]",
+                    "Entity_[137873962687919]",
                     "Entity_[21774466098777]",
                     "Entity_[116134875826057]",
                     "Entity_[82271791925792]",
@@ -350315,6 +350325,1266 @@
                 "Component_[3291049513320545319]": {
                     "$type": "EditorVisibilityComponent",
                     "Id": 3291049513320545319
+                }
+            }
+        },
+        "Entity_[123517944269465]": {
+            "Id": "Entity_[123517944269465]",
+            "Name": "Shard 1",
+            "Components": {
+                "Component_[8310441487933049540]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 8310441487933049540,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            -248.0,
+                            318.0,
+                            4.6995
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            90.0
+                        ]
+                    }
+                },
+                "Component_[7447588733596982254]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7447588733596982254,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[5227207430173026185]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 5227207430173026185,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[6736353121212818091]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6736353121212818091,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[8229414746869726408]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 8229414746869726408,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[2272356870594019840]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 2272356870594019840,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[5051020056280659517]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 5051020056280659517,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[8942105827673116643]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 8942105827673116643
+                },
+                "Component_[8569174938059143418]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 8569174938059143418
+                },
+                "Component_[2371453120283810284]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 2371453120283810284
+                },
+                "Component_[1056699707466341588]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 1056699707466341588
+                },
+                "Component_[6080069139288531166]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 6080069139288531166
+                },
+                "Component_[6300369454841285697]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 6300369454841285697
+                },
+                "Component_[3800550379237438781]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 3800550379237438781
+                },
+                "Component_[5046230623839317183]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 5046230623839317183
+                }
+            }
+        },
+        "Entity_[88635417224916]": {
+            "Id": "Entity_[88635417224916]",
+            "Name": "Shard 2",
+            "Components": {
+                "Component_[8726561603080633356]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 8726561603080633356,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            -168.0,
+                            318.0,
+                            4.7535
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            60.0
+                        ]
+                    }
+                },
+                "Component_[2093366849628920836]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 2093366849628920836,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[8057106763910371590]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 8057106763910371590,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[5961184574225741536]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 5961184574225741536,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[6124317523992442253]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6124317523992442253,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[3181502097007936388]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 3181502097007936388,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[1648102831380497351]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 1648102831380497351,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[2770192046881073784]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 2770192046881073784
+                },
+                "Component_[4316554607025052546]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 4316554607025052546
+                },
+                "Component_[3816933271344713613]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 3816933271344713613
+                },
+                "Component_[3295137714256351787]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 3295137714256351787
+                },
+                "Component_[1919636160466116014]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 1919636160466116014
+                },
+                "Component_[5447299317030312080]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 5447299317030312080
+                },
+                "Component_[3711211747092519627]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 3711211747092519627
+                },
+                "Component_[5662033942587341080]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 5662033942587341080
+                }
+            }
+        },
+        "Entity_[25697550229237]": {
+            "Id": "Entity_[25697550229237]",
+            "Name": "Shard 3",
+            "Components": {
+                "Component_[2703334629483709947]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 2703334629483709947,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            -85.0,
+                            294.0,
+                            4.715
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            120.0
+                        ]
+                    }
+                },
+                "Component_[5242002901142765007]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 5242002901142765007,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[4614358272607224531]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 4614358272607224531,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[2606967833981780750]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 2606967833981780750,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[5596549664548455911]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 5596549664548455911,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[1725222894256673336]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 1725222894256673336,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[4486005613920003946]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 4486005613920003946,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[4401688216474436507]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 4401688216474436507
+                },
+                "Component_[8298923126237294057]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 8298923126237294057
+                },
+                "Component_[7939597921726790448]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 7939597921726790448
+                },
+                "Component_[7566002810931951565]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 7566002810931951565
+                },
+                "Component_[7914011602059175361]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 7914011602059175361
+                },
+                "Component_[6639532337923444266]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 6639532337923444266
+                },
+                "Component_[4724832690733723237]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 4724832690733723237
+                },
+                "Component_[3632638197881675101]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 3632638197881675101
+                }
+            }
+        },
+        "Entity_[74851422205422]": {
+            "Id": "Entity_[74851422205422]",
+            "Name": "Shard 4",
+            "Components": {
+                "Component_[5014938250370055794]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 5014938250370055794,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            28.0,
+                            236.0,
+                            5.1463
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            60.0
+                        ]
+                    }
+                },
+                "Component_[1771766887555748157]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 1771766887555748157,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[6977199058851178290]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6977199058851178290,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[8332393308145583142]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 8332393308145583142,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[4158044145337643357]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 4158044145337643357,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[4725869690723213045]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 4725869690723213045,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[7441677425349112610]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 7441677425349112610,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[8866842181956572769]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 8866842181956572769
+                },
+                "Component_[2435717366563790506]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 2435717366563790506
+                },
+                "Component_[2665776771519374682]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 2665776771519374682
+                },
+                "Component_[5908196489649605510]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 5908196489649605510
+                },
+                "Component_[755190764034087626]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 755190764034087626
+                },
+                "Component_[2080744552254087492]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 2080744552254087492
+                },
+                "Component_[9162837450481977895]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 9162837450481977895
+                },
+                "Component_[3078409103982376574]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 3078409103982376574
+                }
+            }
+        },
+        "Entity_[113779726727720]": {
+            "Id": "Entity_[113779726727720]",
+            "Name": "Shard 5",
+            "Components": {
+                "Component_[6252829917802720673]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 6252829917802720673,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            50.0,
+                            70.0,
+                            3.8197
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            90.0
+                        ]
+                    }
+                },
+                "Component_[509872883592850758]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 509872883592850758,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[71309333083867264]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 71309333083867264,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[3331683739872245620]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 3331683739872245620,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[599702347017828780]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 599702347017828780,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[4821801288286300600]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 4821801288286300600,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[2750094125918540283]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 2750094125918540283,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[3830426074189322278]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 3830426074189322278
+                },
+                "Component_[3588548261745984823]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 3588548261745984823
+                },
+                "Component_[6882137013399968072]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 6882137013399968072
+                },
+                "Component_[4680886904420147995]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 4680886904420147995
+                },
+                "Component_[708494538451368038]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 708494538451368038
+                },
+                "Component_[9215657518136771762]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 9215657518136771762
+                },
+                "Component_[9214283197398771761]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 9214283197398771761
+                },
+                "Component_[8985494541444070718]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 8985494541444070718
+                }
+            }
+        },
+        "Entity_[140474468185602]": {
+            "Id": "Entity_[140474468185602]",
+            "Name": "Shard 6",
+            "Components": {
+                "Component_[3210087554895279363]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 3210087554895279363,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            144.0,
+                            18.0,
+                            3.4184
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            100.0
+                        ]
+                    }
+                },
+                "Component_[8391659988637385914]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 8391659988637385914,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[9008376620075420480]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 9008376620075420480,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[8563132641482044781]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 8563132641482044781,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[6265801432922129626]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6265801432922129626,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[3820269595258778959]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 3820269595258778959,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[4418494072928992505]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 4418494072928992505,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[5767185165870386196]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 5767185165870386196
+                },
+                "Component_[2985266644629063280]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 2985266644629063280
+                },
+                "Component_[1519853113328764246]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 1519853113328764246
+                },
+                "Component_[3726207998618314469]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 3726207998618314469
+                },
+                "Component_[2467588932215703887]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 2467588932215703887
+                },
+                "Component_[3313923760995818536]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 3313923760995818536
+                },
+                "Component_[5134059328390123808]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 5134059328390123808
+                },
+                "Component_[3297000130633738309]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 3297000130633738309
+                }
+            }
+        },
+        "Entity_[111219134366026]": {
+            "Id": "Entity_[111219134366026]",
+            "Name": "Shard 7",
+            "Components": {
+                "Component_[3466282399306545361]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 3466282399306545361,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            226.0,
+                            -320.0,
+                            4.3346
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            -60.0
+                        ]
+                    }
+                },
+                "Component_[5992982070379112446]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 5992982070379112446,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[7889593135568356739]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7889593135568356739,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[6217720552664579945]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6217720552664579945,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[4298721092431573042]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 4298721092431573042,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[3915051814781314033]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 3915051814781314033,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[33238684897795564]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 33238684897795564,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[2804952276065324520]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 2804952276065324520
+                },
+                "Component_[7208834274525447783]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 7208834274525447783
+                },
+                "Component_[3190227996332474382]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 3190227996332474382
+                },
+                "Component_[7280582913678015361]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 7280582913678015361
+                },
+                "Component_[2843016381344043710]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 2843016381344043710
+                },
+                "Component_[2725514825255370367]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 2725514825255370367
+                },
+                "Component_[8138066561148869678]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 8138066561148869678
+                },
+                "Component_[5615979649813207082]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 5615979649813207082
+                }
+            }
+        },
+        "Entity_[82740011839789]": {
+            "Id": "Entity_[82740011839789]",
+            "Name": "Shard 8",
+            "Components": {
+                "Component_[7669612456904584315]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 7669612456904584315,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            168.0,
+                            -312.0,
+                            3.7395
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            -80.0
+                        ]
+                    }
+                },
+                "Component_[135954885748728784]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 135954885748728784,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[3409577964174128291]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 3409577964174128291,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[7728193290779104453]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7728193290779104453,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[7946567012858367621]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7946567012858367621,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[184540801758656260]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 184540801758656260,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[8672712017384388963]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 8672712017384388963,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[6575833866431428151]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 6575833866431428151
+                },
+                "Component_[2007518455493054171]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 2007518455493054171
+                },
+                "Component_[8209891055133248972]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 8209891055133248972
+                },
+                "Component_[5532612365953059663]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 5532612365953059663
+                },
+                "Component_[2101770705004440771]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 2101770705004440771
+                },
+                "Component_[5146487026074320267]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 5146487026074320267
+                },
+                "Component_[3102168471923291483]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 3102168471923291483
+                },
+                "Component_[4122217898372983064]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 4122217898372983064
+                }
+            }
+        },
+        "Entity_[139140579382538]": {
+            "Id": "Entity_[139140579382538]",
+            "Name": "Shard 9",
+            "Components": {
+                "Component_[405121475368441435]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 405121475368441435,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            100.0,
+                            -322.0,
+                            3.5495
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            -90.0
+                        ]
+                    }
+                },
+                "Component_[2535429397325625523]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 2535429397325625523,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[609777967418536452]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 609777967418536452,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[7873684023910179009]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7873684023910179009,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[6871688877044938321]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 6871688877044938321,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[2445518725120088331]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 2445518725120088331,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[4199007027982007122]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 4199007027982007122,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[4643555823338758783]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 4643555823338758783
+                },
+                "Component_[1164627884462762914]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 1164627884462762914
+                },
+                "Component_[1955574036211082348]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 1955574036211082348
+                },
+                "Component_[8600561890117031742]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 8600561890117031742
+                },
+                "Component_[8461520321634333134]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 8461520321634333134
+                },
+                "Component_[1918176378532764446]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 1918176378532764446
+                },
+                "Component_[4118421115286293201]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 4118421115286293201
+                },
+                "Component_[3972112108337533498]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 3972112108337533498
+                }
+            }
+        },
+        "Entity_[137873962687919]": {
+            "Id": "Entity_[137873962687919]",
+            "Name": "Shard 10",
+            "Components": {
+                "Component_[7098161664369751272]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 7098161664369751272,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            28.0,
+                            -344.0,
+                            4.2413
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            -90.0
+                        ]
+                    }
+                },
+                "Component_[1263130459418124900]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 1263130459418124900,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[7870975418578399448]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7870975418578399448,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[7443770237402870171]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 7443770237402870171,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[4446918510787960608]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 4446918510787960608,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[1564036717420483956]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 1564036717420483956,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Configuration": {
+                                "Height": 2.2,
+                                "Radius": 0.6
+                            }
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[4586141449282652655]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 4586141449282652655,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[8411879242713270142]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 8411879242713270142
+                },
+                "Component_[1917395978106278216]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 1917395978106278216
+                },
+                "Component_[531265800739313729]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 531265800739313729
+                },
+                "Component_[1795892039631043119]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 1795892039631043119
+                },
+                "Component_[206603352599454940]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 206603352599454940
+                },
+                "Component_[4154823060943125916]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 4154823060943125916
+                },
+                "Component_[3950581649972167596]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 3950581649972167596
+                },
+                "Component_[4421819629870148279]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 4421819629870148279
                 }
             }
         },

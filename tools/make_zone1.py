@@ -1810,6 +1810,149 @@ def flag():
     return s
 
 
+def blob(s, material, center, size, seed, turn=0.0, lean=0.0):
+    """A chipped stone; size: its half axes"""
+    rng, center, size = np.random.default_rng(seed), np.asarray(center, float), np.asarray(size, float)
+    c, d, ct, st = cos(radians(turn)), sin(radians(turn)), cos(radians(lean)), sin(radians(lean))
+    spin = np.array([[c, -d, 0], [d, c, 0], [0, 0, 1]]) @ np.array([[ct, 0, st], [0, 1, 0], [-st, 0, ct]])
+    n, rows = 7, (-.72, -.05, .66)
+    rings = []
+    for z in rows:
+        shift = rng.uniform(0, 2 * pi / n)
+        w = sqrt(1 - z * z) * 1.12
+        rings.append([center + spin @ (size * np.array([w * cos(2 * pi * j / n + shift), w * sin(2 * pi * j / n + shift), z + rng.uniform(-.10, .10)]) * rng.uniform(.84, 1.10)) for j in range(n)])
+    low, high = center + spin @ (size * [0, 0, -.97]), center + spin @ (size * [0, 0, .97])
+    for j in range(n):
+        i = (j + 1) % n
+        s.face(material, [low, rings[0][i], rings[0][j]])
+        s.face(material, [high, rings[2][j], rings[2][i]])
+        for a, b in zip(rings, rings[1:]):
+            s.face(material, [a[j], a[i], b[i]])
+            s.face(material, [a[j], b[i], b[j]])
+
+
+def spike(s, base, way, length, radius, seed):
+    """A crystal that grows from base in any direction"""
+    rng = np.random.default_rng(seed)
+    base, way = np.asarray(base, float), np.asarray(way, float) / np.linalg.norm(way)
+    side = np.cross(way, [0, 1, 0] if abs(way[1]) < .8 else [1, 0, 0])
+    side /= np.linalg.norm(side)
+    other = np.cross(way, side)
+    ring = [side * cos(2 * pi * k / 5) + other * sin(2 * pi * k / 5) for k in range(5)]
+    low = [base + r * radius * .8 for r in ring]
+    mid = [base + way * length * rng.uniform(.52, .68) + r * radius for r in ring]
+    tip = base + way * length
+    for k in range(5):
+        j = (k + 1) % 5
+        s.face('rift_crystal', [low[k], low[j], mid[j], mid[k]], [(0, 1), (1, 1), (.86, .36), (.14, .36)])
+        s.face('rift_crystal', [mid[k], mid[j], tip], [(.14, .36), (.86, .36), (.5, 0)])
+
+
+def make_shard():
+    """The first enemy: stones around a crystal heart. One model for each piece of its body; EnemyRig.cpp puts them together.
+    The joint of a piece is its origin, it looks to the north"""
+    n = 512
+    t = dict(size=n, extent=n, tile=True)
+    h = fbm(150, 1401, 5, **t)
+    web = np.abs(noise(120, 1403, **t) + .45 * noise(50, 1407, **t))
+    veins = np.exp(-web / .020) * smooth(-.15, .5, noise(200, 1409, **t))
+    save_rgb('shard_stone_basecolor.png', np.array([.30, .27, .33]) * (1 + .30 * h + .10 * noise(4, 1411, **t))[..., None] * (1 - .6 * np.exp(-web / .06))[..., None])
+    save_rgb('shard_stone_normal.png', normal_map(h - .5 * np.exp(-web / .05), 2.4))
+    save_rgb('shard_stone_emissive.png', veins[..., None] * np.array([.62, .22, 1.0]) + (np.exp(-web / .05) * .14 * (veins > .02))[..., None] * np.array([.4, .1, 1.0]))
+    write_material('shard_stone', {'roughness.factor': .82, 'uv.tileU': .8, 'uv.tileV': .8, 'emissive.enable': True, 'emissive.color': [1.0, 1.0, 1.0, 1.0],
+                                   'emissive.intensity': 3.6},
+                   {'baseColor': 'shard_stone_basecolor.png', 'normal': 'shard_stone_normal.png', 'emissive': 'shard_stone_emissive.png'})
+    m = 'shard_stone'
+    parts = {name: Shape(f'shard_{name}') for name in ('pelvis', 'chest', 'head', 'arm_l', 'fist_l', 'arm_r', 'fist_r', 'thigh_l', 'shin_l', 'thigh_r', 'shin_r')}
+    s = parts['pelvis']
+    blob(s, m, (0, 0, .02), (.36, .25, .17), 1)
+    blob(s, m, (0, .16, -.10), (.17, .13, .20), 2)
+    s = parts['chest']
+    blob(s, m, (0, -.03, .18), (.30, .22, .19), 3)                # The belly
+    blob(s, m, (0, -.26, .62), (.52, .27, .42), 4, 0, 4)          # The back
+    for side in (-1, 1):
+        blob(s, m, (side * .36, .12, .74), (.27, .28, .27), 5 + side, 14 * side, 12 * side)
+        blob(s, m, (side * .27, .13, .40), (.19, .22, .18), 8 + side, -20 * side)
+        blob(s, m, (side * .52, -.10, 1.00), (.27, .27, .20), 11 + side, 0, 18 * side)
+        spike(s, (side * .40, -.34, .88), (side * .5, -.7, 1.0), .62, .085, 20 + side)
+        spike(s, (side * .20, -.42, .66), (side * .25, -1.0, .75), .50, .075, 23 + side)
+    blob(s, m, (0, .10, .98), (.26, .20, .12), 14)
+    spike(s, (0, -.36, .98), (0, -.62, 1.0), .82, .10, 26)
+    # The heart between the stones
+    for way in ((0, 0, 1), (0, 0, -1)):
+        spike(s, (0, .22, .60), way, .30, .145, 28)
+    s = parts['head']
+    blob(s, m, (0, .03, .14), (.20, .21, .20), 31)
+    blob(s, m, (0, .17, .02), (.15, .11, .10), 32)
+    blob(s, m, (0, .17, .22), (.19, .10, .06), 33)
+    for side in (-1, 1):
+        spike(s, (side * .085, .205, .135), (side * .35, .25, .05), .10, .030, 34)
+        spike(s, (side * .13, -.05, .26), (side * .6, -.5, 1.0), .26, .042, 36)
+    for side, k in (('l', -1), ('r', 1)):
+        s = parts[f'arm_{side}']
+        blob(s, m, (k * .04, 0, .0), (.25, .24, .23), 41 + k, 10 * k)
+        blob(s, m, (0, 0, -.34), (.15, .16, .27), 44 + k)
+        spike(s, (k * .16, -.02, .12), (k * .8, -.2, .9), .34, .06, 47 + k)
+        s = parts[f'fist_{side}']
+        blob(s, m, (0, 0, -.18), (.18, .19, .26), 51 + k)
+        blob(s, m, (0, .05, -.58), (.27, .27, .25), 54 + k, 25 * k)
+        blob(s, m, (k * -.10, .22, -.66), (.15, .13, .14), 57 + k)
+        blob(s, m, (k * .14, .18, -.68), (.13, .13, .13), 60 + k)
+        spike(s, (k * .15, -.10, -.32), (k * .9, -.5, .7), .30, .055, 63 + k)
+        s = parts[f'thigh_{side}']
+        blob(s, m, (0, 0, -.18), (.18, .19, .28), 71 + k)
+        s = parts[f'shin_{side}']
+        blob(s, m, (0, .01, -.16), (.16, .17, .24), 81 + k)
+        blob(s, m, (0, .10, -.38), (.19, .28, .10), 84 + k)
+        spike(s, (0, .13, -.06), (0, .8, .7), .20, .045, 87 + k)
+    for s in parts.values():
+        s.save()
+
+
+def solids(level):
+    """All the boxes of the level that something can bump into: middle, axes, half sizes"""
+    found = []
+    for e in level.entities.values():
+        parts = list(e['Components'].values())
+        data = parts[0].get('Transform Data', {})
+        place, turn = np.array(data.get('Translate', [0, 0, 0])), radians(data.get('Rotate', [0, 0, 0])[2])
+        for c in parts:
+            if c['$type'] == 'EditorColliderComponent':
+                p, q = np.array(c['ColliderConfiguration'].get('Position', [0, 0, 0])), c['ColliderConfiguration'].get('Rotation', [0, 0, 0, 1])
+                own = 2 * atan2(q[2], q[3])
+                middle = place[:2] + [p[0] * cos(turn) - p[1] * sin(turn), p[0] * sin(turn) + p[1] * cos(turn)]
+                size = c['ShapeConfiguration']['Box']['Configuration']
+                found.append((*middle, turn + own, size[0] / 2, size[1] / 2, place[2] + p[2] - size[2] / 2, place[2] + p[2] + size[2] / 2))
+    return np.array(found)
+
+
+# x, y on the map, the way it looks
+SHARDS = [(352, 384, 90), (432, 384, 60), (515, 408, 120), (628, 466, 60), (650, 632, 90), (744, 684, 100), (826, 1022, -60), (768, 1014, -80), (700, 1024, -90), (628, 1046, -90)]
+
+
+def place_enemies(level):
+    walls = solids(level)
+
+    def room(x, y):
+        z = height_at(x, y)
+        near = walls[(walls[:, 5] < z + 2.4) & (walls[:, 6] > z + .4)]
+        dx, dy, c, s = x - near[:, 0], y - near[:, 1], np.cos(near[:, 2]), np.sin(near[:, 2])
+        return np.hypot(np.maximum(np.abs(dx * c + dy * s) - near[:, 3], 0), np.maximum(np.abs(-dx * s + dy * c) - near[:, 4], 0)).min()
+
+    for k, (x, y, angle) in enumerate(SHARDS):
+        spot = at(x, y)
+        tries = [spot + r * np.array([cos(a), sin(a)]) for r in np.arange(0, 12, .5) for a in np.linspace(0, 2 * pi, 12, endpoint=False)]
+        spot = next(p for p in tries if room(*p) > 1.9)
+        level.add(f'Shard {k + 1}', [
+            wrap({'$type': 'NetBindComponent'}), wrap({'$type': 'Multiplayer::NetworkTransformComponent'}),
+            wrap({'$type': 'MultiplayerSample::NetworkHealthComponent', 'MaxHealth': 110.0}), wrap({'$type': 'MultiplayerSample::EnemyComponent', 'Kind': 0}),
+            ('EditorColliderComponent', {'ColliderConfiguration': {'Position': [0.0, 0.0, 1.1], 'MaterialSlots': {'Slots': [{'Name': 'Entire object'}]}},
+                                         'ShapeConfiguration': {'ShapeType': 2, 'Capsule': {'Configuration': {'Height': 2.2, 'Radius': 0.6}}},
+                                         'DebugDrawSettings': {'LocallyEnabled': False}}),
+            ('EditorRigidBodyComponent', {'Configuration': {'entityId': '', 'Gravity Enabled': False, 'Kinematic': True, 'Compute Mass': False, 'Mass': 400.0}})],
+            (*spot, surface(*spot) + .02), (0, 0, angle))
+
+
 def light(level, name, position, color, candela, reach):
     level.add(name, [('AZ::Render::EditorAreaLightComponent', {'Controller': {'Configuration': {
         'LightType': 6, 'Color': color, 'IntensityMode': 1, 'Intensity': float(candela), 'AttenuationRadiusMode': 0, 'AttenuationRadius': float(reach)}}})], position)
@@ -2096,6 +2239,8 @@ def make_level():
         place(level, post, on_ground(*p), degrees(atan2(way[1], way[0])) - 90 * side, f'lamp_{k + 1}')
         light(level, f'Lamp light {k + 1}', on_ground(*(p - side * 1.6 * np.array([-way[1], way[0]])), 6.1), WARM, 55, 15)
 
+    place_enemies(level)
+
     # Nobody walks off the edge of the world
     for name, x, y, w, h in (('east', 509, 0, 2, 1024), ('west', -509, 0, 2, 1024), ('north', 0, 509, 1024, 2), ('south', 0, -509, 1024, 2)):
         level.add(f'World edge {name}', [
@@ -2153,6 +2298,7 @@ if __name__ == '__main__':
     make_rift()
     make_banner()
     make_crystal()
+    make_shard()
     write_material('road_top', {'roughness.factor': 0.85, 'uv.tileU': 1 / 6, 'uv.tileV': 1 / 6}, {'baseColor': 'road_basecolor.png', 'normal': 'road_normal.png'})
     make_level()
     unique = sorted({json.dumps(r) for r in REFERENCES})

@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+
+<Component
+    Name="EnemyComponent"
+    Namespace="MultiplayerSample"
+    OverrideComponent="true"
+    OverrideController="true"
+    OverrideInclude="Source/Components/Enemies/EnemyComponent.h"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+    <ComponentRelation Constraint="Required" HasController="true" Name="NetworkTransformComponent" Namespace="Multiplayer" Include="Multiplayer/Components/NetworkTransformComponent.h" />
+    <ComponentRelation Constraint="Required" HasController="true" Name="NetworkHealthComponent" Namespace="MultiplayerSample" Include="Source/Components/NetworkHealthComponent.h" />
+
+    <Include File="Source/Enemies/EnemyTypes.h" />
+
+    <ArchetypeProperty Type="uint8_t" Name="Kind" Init="0" ExposeToEditor="true" Description="EnemyKind of this enemy" />
+
+    <NetworkProperty Type="uint8_t" Name="State" Init="0" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="false" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="EnemyState: what the enemy does" />
+    <NetworkProperty Type="uint8_t" Name="StateCount" Init="0" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="false" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Goes up with every change of the state, so that two attacks in a row can be told apart" />
+    <NetworkProperty Type="uint8_t" Name="AttackIndex" Init="0" ReplicateFrom="Authority" ReplicateTo="Client" Container="Object" IsPublic="true" IsRewindable="false" IsPredictable="false" ExposeToEditor="false" ExposeToScript="false" GenerateEventBindings="false" Description="Which of its attacks the enemy does" />
+</Component>

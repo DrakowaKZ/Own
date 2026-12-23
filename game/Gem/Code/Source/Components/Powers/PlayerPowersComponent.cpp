@@ -8,6 +8,9 @@
 #include <Source/Components/Powers/PlayerPowersComponent.h>
 
 #include <Source/Components/Arsenal/PlayerArsenalComponent.h>
+#include <Source/Components/Enemies/EnemyComponent.h>
+#include <Source/Components/NetworkHealthComponent.h>
+#include <Source/Components/NetworkTeleportCompatibleComponent.h>
 #include <Source/MatchRules.h>
 #include <Source/Components/NetworkPlayerMovementComponent.h>
 #include <Source/Components/NetworkSimplePlayerCameraComponent.h>
@@ -19,6 +22,15 @@
 
 namespace MultiplayerSample
 {
+    namespace
+    {
+        constexpr float DownSeconds = 3.5f;
+        constexpr float HealDelaySeconds = 7.0f;
+        constexpr float HealthPerSecond = 7.0f;
+
+        AZStd::vector<PlayerPowersComponent*> s_players;
+    }
+
     void PlayerPowersComponent::Reflect(AZ::ReflectContext* context)
     {
         if (auto* serializeContext = azrtti_cast<AZ::SerializeContext*>(context))
@@ -31,6 +43,7 @@ namespace MultiplayerSample
 
     void PlayerPowersComponent::OnActivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
     {
+        s_players.push_back(this);
 #if AZ_TRAIT_CLIENT
         m_effects.Activate(GetEntityId());
         if (IsNetEntityRoleAutonomous())
@@ -43,6 +56,7 @@ namespace MultiplayerSample
 
     void PlayerPowersComponent::OnDeactivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
     {
+        s_players.erase(AZStd::remove(s_players.begin(), s_players.end(), this), s_players.end());
 #if AZ_TRAIT_CLIENT
         AZ::TickBus::Handler::BusDisconnect();
         m_hud.Destroy();
@@ -53,6 +67,16 @@ namespace MultiplayerSample
     bool PlayerPowersComponent::IsShielded() const
     {
         return GetShieldSecondsLeft() > 0.0f;
+    }
+
+    bool PlayerPowersComponent::IsDown() const
+    {
+        return GetDownSecondsLeft() > 0.0f;
+    }
+
+    const AZStd::vector<PlayerPowersComponent*>& PlayerPowersComponent::GetAll()
+    {
+        return s_players;
     }
 
 #if AZ_TRAIT_CLIENT
@@ -97,6 +121,10 @@ namespace MultiplayerSample
             // Energy and cooldowns are only known to the owner
             const auto* controller = static_cast<const PlayerPowersComponentController*>(GetController());
             m_hud.Update(controller->GetEnergy(), controller->GetCooldownsArray());
+            if (const auto* health = GetEntity()->FindComponent<NetworkHealthComponent>())
+            {
+                m_hud.UpdateHealth(health->GetHealth() / AZStd::max(health->GetMaxHealth(), 1.0f), IsDown(), deltaTime);
+            }
         }
     }
 #endif
@@ -174,8 +202,24 @@ namespace MultiplayerSample
             SetCooldowns(i, AZStd::max(0.0f, GetCooldowns(i) - deltaTime));
         }
 
+        const bool isDown = GetParent().IsDown();
+        if (isDown)
+        {
+            SetDownSecondsLeft(AZStd::max(0.0f, GetDownSecondsLeft() - deltaTime));
+        }
+#if AZ_TRAIT_SERVER
+        if (IsNetEntityRoleAuthority())
+        {
+            if (isDown && !GetParent().IsDown())
+            {
+                GetUp();
+            }
+            UpdateRecovery(deltaTime);
+        }
+#endif
+
         const auto* powersInput = input.FindComponentInput<PlayerPowersComponentNetworkInput>();
-        if (powersInput->m_requestedPowers == 0)
+        if (powersInput->m_requestedPowers == 0 || isDown)
         {
             return;
         }
@@ -281,6 +325,60 @@ namespace MultiplayerSample
     }
 
 #if AZ_TRAIT_SERVER
+    void PlayerPowersComponentController::OnHurt(float health)
+    {
+        m_secondsSinceHurt = 0.0f;
+        if (health <= 0.0f && !GetParent().IsDown() && AZ::Interface<INetworkMatch>::Get() == nullptr)
+        {
+            SetDownSecondsLeft(DownSeconds);
+            SetDashSecondsLeft(0.0f);
+        }
+    }
+
+    void PlayerPowersComponentController::UpdateRecovery(float deltaTime)
+    {
+        // A match has its own rules for health
+        auto* health = GetEntity()->FindComponent<NetworkHealthComponent>();
+        if (health == nullptr || AZ::Interface<INetworkMatch>::Get() != nullptr || GetParent().IsDown())
+        {
+            return;
+        }
+
+        m_secondsSinceHurt += deltaTime;
+        if (m_secondsSinceHurt > HealDelaySeconds && health->GetHealth() < health->GetMaxHealth())
+        {
+            static_cast<NetworkHealthComponentController*>(health->GetController())->SetHealth(
+                AZStd::min(health->GetMaxHealth(), health->GetHealth() + HealthPerSecond * deltaTime));
+        }
+
+        m_quietSeconds -= deltaTime;
+        if (m_quietSeconds <= 0.0f)
+        {
+            m_quietSeconds = 1.0f;
+            const AZ::Vector3 place = GetEntity()->GetTransform()->GetWorldTranslation();
+            const auto* movement = GetEntity()->FindComponent<NetworkPlayerMovementComponent>();
+            if (movement && movement->GetOnGround() && m_secondsSinceHurt > 5.0f && !EnemyComponent::IsAnyAwakeNear(place, 24.0f))
+            {
+                m_quietPlace = place;
+            }
+        }
+    }
+
+    void PlayerPowersComponentController::GetUp()
+    {
+        if (auto* health = GetEntity()->FindComponent<NetworkHealthComponent>())
+        {
+            static_cast<NetworkHealthComponentController*>(health->GetController())->SetHealth(health->GetMaxHealth());
+        }
+        SetEnergy(MaxEnergy);
+        m_secondsSinceHurt = 1000.0f;
+        auto* teleport = GetEntity()->FindComponent<NetworkTeleportCompatibleComponent>();
+        if (teleport != nullptr && !m_quietPlace.IsZero())
+        {
+            teleport->Teleport(m_quietPlace + AZ::Vector3::CreateAxisZ(0.1f));
+        }
+    }
+
     void PlayerPowersComponentController::UpdateServerPowers()
     {
         const AZ::TimeMs now = AZ::GetElapsedTimeMs();
