@@ -1,0 +1,213 @@
+{
+ "scan_boulder_b": {
+  "size": [
+   2.401,
+   3.058,
+   1.456
+  ],
+  "materials": [
+   "scan_boulder_03"
+  ],
+  "triangles": 2400
+ },
+ "scan_boulder_c": {
+  "size": [
+   2.509,
+   2.474,
+   1.891
+  ],
+  "materials": [
+   "scan_boulder_04"
+  ],
+  "triangles": 2600
+ },
+ "scan_rock_0": {
+  "size": [
+   2.236,
+   3.357,
+   1.465
+  ],
+  "materials": [
+   "scan_rock_moss_set_01"
+  ],
+  "triangles": 1100
+ },
+ "scan_rock_1": {
+  "size": [
+   2.638,
+   3.238,
+   1.244
+  ],
+  "materials": [
+   "scan_rock_moss_set_01"
+  ],
+  "triangles": 1098
+ },
+ "scan_rock_2": {
+  "size": [
+   2.108,
+   2.08,
+   1.095
+  ],
+  "materials": [
+   "scan_rock_moss_set_01"
+  ],
+  "triangles": 1100
+ },
+ "scan_rock_3": {
+  "size": [
+   2.128,
+   1.962,
+   1.764
+  ],
+  "materials": [
+   "scan_rock_moss_set_01"
+  ],
+  "triangles": 1100
+ },
+ "scan_rock_4": {
+  "size": [
+   1.811,
+   2.984,
+   1.205
+  ],
+  "materials": [
+   "scan_rock_moss_set_01"
+  ],
+  "triangles": 1100
+ },
+ "scan_rock_5": {
+  "size": [
+   2.126,
+   2.74,
+   1.262
+  ],
+  "materials": [
+   "scan_rock_moss_set_01"
+  ],
+  "triangles": 1100
+ },
+ "scan_barrier": {
+  "size": [
+   1.544,
+   0.639,
+   0.831
+  ],
+  "materials": [
+   "scan_concrete_road_barrier"
+  ],
+  "triangles": 1500
+ },
+ "scan_covered_car": {
+  "size": [
+   1.782,
+   4.367,
+   1.4
+  ],
+  "materials": [
+   "scan_covered_car"
+  ],
+  "triangles": 5994
+ },
+ "scan_dead_trunk": {
+  "size": [
+   4.857,
+   1.259,
+   1.262
+  ],
+  "materials": [
+   "scan_dead_tree_trunk_02"
+  ],
+  "triangles": 3592
+ },
+ "scan_stump": {
+  "size": [
+   1.424,
+   1.589,
+   0.571
+  ],
+  "materials": [
+   "scan_tree_stump_01"
+  ],
+  "triangles": 2599
+ },
+ "scan_trash_can": {
+  "size": [
+   0.777,
+   0.556,
+   0.906
+  ],
+  "materials": [
+   "scan_metal_trash_can"
+  ],
+  "triangles": 2394
+ },
+ "scan_trash_can_rusty": {
+  "size": [
+   0.77,
+   0.548,
+   0.906
+  ],
+  "materials": [
+   "scan_metal_trash_can_rust"
+  ],
+  "triangles": 2397
+ },
+ "scan_utility_box": {
+  "size": [
+   0.92,
+   0.432,
+   1.12
+  ],
+  "materials": [
+   "scan_utility_box_02"
+  ],
+  "triangles": 2599
+ },
+ "scan_trash_bag": {
+  "size": [
+   0.576,
+   0.509,
+   0.63
+  ],
+  "materials": [
+   "scan_trashbag"
+  ],
+  "triangles": 1500
+ },
+ "scan_tyre": {
+  "size": [
+   0.6,
+   0.165,
+   0.6
+  ],
+  "materials": [
+   "scan_old_tyre"
+  ],
+  "triangles": 1400
+ },
+ "scan_manhole": {
+  "size": [
+   0.691,
+   0.691,
+   0.068
+  ],
+  "materials": [
+   "scan_water_manhole_cover"
+  ],
+  "triangles": 898
+ },
+ "scan_street_lamp": {
+  "size": [
+   0.95,
+   0.522,
+   5.225
+  ],
+  "materials": [
+   "scan_street_lamp_01",
+   "lamp_glass",
+   "lamp"
+  ],
+  "triangles": 8997
+ }
+}

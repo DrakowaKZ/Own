@@ -1,0 +1,23 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.75,
+        "specularF0.factor": 0.25,
+        "opacity.mode": "Cutout",
+        "opacity.alphaSource": "Split",
+        "opacity.factor": 0.62,
+        "opacity.alphaAffectsSpecular": 1.0,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 0.8,
+        "baseColor.textureMap": "./leaves_gold_basecolor.png",
+        "opacity.textureMap": "./leaves_gold_opacity.png",
+        "emissive.textureMap": "./leaves_gold_basecolor.png"
+    }
+}

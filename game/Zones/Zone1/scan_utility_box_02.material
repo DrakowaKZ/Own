@@ -1,0 +1,12 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./scan_utility_box_02_basecolor.jpg",
+        "normal.textureMap": "./scan_utility_box_02_normal.jpg",
+        "roughness.textureMap": "./scan_utility_box_02_roughness.jpg",
+        "metallic.textureMap": "./scan_utility_box_02_metallic.jpg"
+    }
+}

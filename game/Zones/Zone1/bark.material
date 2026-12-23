@@ -2,13 +2,12 @@
     "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
     "materialTypeVersion": 5,
     "propertyValues": {
-        "baseColor.color": [
-            0.17,
-            0.13,
-            0.11,
-            1.0
-        ],
-        "metallic.factor": 0.0,
-        "roughness.factor": 0.95
+        "uv.tileU": 0.625,
+        "uv.tileV": 0.625,
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./scan_bark_basecolor.jpg",
+        "normal.textureMap": "./scan_bark_normal.jpg",
+        "roughness.textureMap": "./scan_bark_roughness.jpg"
     }
 }

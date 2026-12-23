@@ -8,6 +8,7 @@ from math import atan2, ceil, cos, degrees, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import zone1_art as art
 
 SIZE = 1024
 ZONE = 'Zones/Zone1'
@@ -246,39 +247,11 @@ def make_ground():
     def tint(color, *layers):
         return np.array(color) * (1 + sum(layers))[..., None]
 
-    h = 0.7 * fbm(128, 201, 4, **t) + 0.12 * noise(4, 211, **t)
-    ground('snow', h, tint(COLORS['snow'], 0.05 * h, 0.02 * noise(2, 213, **t)), 5, 0.75, 5)
-
-    # Dry grass: short strokes combed by the wind
-    rng = np.random.default_rng(221)
-    h = np.zeros((n, n))
-    for _ in range(15000):
-        x, y, a, length, top = rng.uniform(0, n), rng.uniform(0, n), rng.normal(0.6, 0.55), rng.uniform(8, 26), rng.uniform(.25, 1)
-        s = np.arange(length)
-        c = s * 0.018 * rng.uniform(-1, 1)
-        ix, iy = (x + np.cumsum(np.cos(a + c))).astype(int) % n, (y + np.cumsum(np.sin(a + c))).astype(int) % n
-        h[iy, ix] = np.maximum(h[iy, ix], top * (0.4 + 0.6 * s / length))
-    soil = fbm(100, 231, 3, **t)
-    rgb = np.array([.36, .28, .19]) + h[..., None] * np.array([.50, .43, .27])
-    ground('grass', h + 0.3 * soil, rgb * (1 + 0.14 * soil)[..., None], 1.6, 0.95, 3, 0.35)
-
-    grain = noise(2, 241, **t)
-    cracks = np.exp(-(fbm(120, 243, 4, **t) / 0.012) ** 2)
-    snow = smooth(0.25, 0.75, fbm(150, 247, 4, **t))
-    rgb = tint(COLORS['road'], 0.16 * grain, -0.5 * cracks) * (1 - 0.4 * snow[..., None]) + 0.4 * snow[..., None] * np.array(COLORS['snow'])
-    ground('road', 0.10 * grain - 0.5 * cracks + 0.3 * snow, rgb, 1.8, 0.85, 6, 0.25)
-
-    h = fbm(90, 251, 5, **t)
-    stones = smooth(0.45, 0.65, noise(9, 257, **t))
-    ground('dirt', h + 0.5 * stones, tint(COLORS['dirt'], 0.22 * h, 0.25 * stones), 2.5, 0.95, 4, 0.35)
-
+    # Snow, grass, road, dirt and rock are scans, see scans/bake.py
     lines = np.exp(-(fbm(200, 261, 3, **t) / 0.010) ** 2) + 0.7 * np.exp(-(fbm(110, 267, 3, **t) / 0.012) ** 2)
     cloudy = fbm(160, 263, 4, **t)
     rgb = tint(COLORS['ice'], 0.13 * cloudy) + 0.32 * np.clip(lines, 0, 1)[..., None]
     ground('ice', 0.3 * lines + 0.10 * cloudy, rgb, 0.8, 0.16, 9, 0.30)
-
-    h = np.abs(fbm(150, 271, 5, **t))
-    ground('rock', h, tint(COLORS['rock'], 1.1 * h - 0.25, 0.08 * grain), 6, 0.9, 5, 0.35)
 
 
 def make_facade(name='facade', wall=(.66, .64, .60), band=None, seed=307):
@@ -315,8 +288,13 @@ def make_facade(name='facade', wall=(.66, .64, .60), band=None, seed=307):
                     glow[y0:y0 + h, a:b] = (1.0, .62, .26)
             rgb[y0 + h:y0 + h + 40, x0 + 8:x0 + w - 8] *= np.linspace(.78, 1, 40)[:, None, None]
             rgb[y0 + h + 3:y0 + h + 9, x0 - 9:x0 + w + 9] = (.88, .91, .95)    # Snow on the sill
+    wall_scan = lambda kind: np.tile(np.asarray(Image.open(OUT / f'scan_concrete_{kind}.jpg').resize((512, 512), Image.LANCZOS), float) / 255, (2, 2, 1))
+    grain, bump = wall_scan('basecolor').mean(-1), wall_scan('normal') * 2 - 1
+    rgb *= np.where(rough > .5, 1 + 1.1 * (grain - grain.mean()), 1)[..., None]
+    normal = normal_map(blur(height, 1.2), 2.2) * 2 - 1
+    normal[..., :2] += bump[..., :2] * np.where(rough > .5, .8, 0)[..., None]
     save_rgb(f'{name}_basecolor.png', rgb)
-    save_rgb(f'{name}_normal.png', normal_map(blur(height, 1.2), 2.2))
+    save_rgb(f'{name}_normal.png', normal / np.linalg.norm(normal, axis=-1, keepdims=True) * .5 + .5)
     save_rgb(f'{name}_roughness.png', np.repeat(rough[..., None], 3, 2))
     save_rgb(f'{name}_emissive.png', glow)
     write_material(name, {'emissive.enable': True, 'emissive.intensity': 1.5, 'emissive.color': [1.0, 1.0, 1.0, 1.0], 'roughness.lowerBound': 0.0,
@@ -399,26 +377,13 @@ def make_far_facade():
 
 
 def make_building_materials():
-    n = 512
-    t = dict(size=n, extent=n, tile=True)
-    h = fbm(170, 311, 5, **t)
-    pores = noise(2.5, 313, **t)
-    streaks = np.asarray(Image.fromarray(noise(6, 317, **t).astype(np.float32)).resize((n, 32), Image.BOX).resize((n, n), Image.BICUBIC), float)
-    save_rgb('concrete_basecolor.png', np.array([.56, .56, .56]) * (1 + 0.16 * h + 0.05 * pores + 0.10 * streaks)[..., None])
-    save_rgb('concrete_normal.png', normal_map(0.5 * h + 0.06 * pores, 2))
-    write_material('concrete', {'roughness.factor': 0.9, 'uv.tileU': 0.25, 'uv.tileV': 0.25},
-                   {'baseColor': 'concrete_basecolor.png', 'normal': 'concrete_normal.png'})
-    write_material('stone', {'roughness.factor': 0.95, 'baseColor.color': [1.0, .95, .88, 1.0], 'uv.tileU': 0.3, 'uv.tileV': 0.3},
-                   {'baseColor': 'concrete_basecolor.png', 'normal': 'rock_normal.png'})
-    write_material('roof_snow', {'roughness.factor': 0.75, 'uv.tileU': 0.2, 'uv.tileV': 0.2},
-                   {'baseColor': 'snow_basecolor.png', 'normal': 'snow_normal.png'})
     for name, color, metal, rough in (
-            ('steel', [.10, .11, .13], 0.9, 0.45), ('rust', [.33, .13, .07], 0.3, 0.8), ('container_blue', [.06, .17, .30], 0.2, 0.6),
-            ('container_red', [.38, .07, .05], 0.2, 0.6), ('panel_white', [.80, .82, .85], 0.1, 0.35), ('wood', [.26, .15, .08], 0.0, 0.8),
-            ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('bark', [.17, .13, .11], 0.0, 0.95), ('straw', [.70, .56, .31], 0.0, 0.95),
+            ('steel', [.10, .11, .13], 0.9, 0.45), 
+            ('panel_white', [.80, .82, .85], 0.1, 0.35), 
+            ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('straw', [.70, .56, .31], 0.0, 0.95),
             ('straw_dark', [.48, .36, .19], 0.0, 0.95),
             ('birch', [.70, .68, .64], 0.0, 0.85), ('car_paint', [.22, .27, .32], 0.3, 0.5), ('car_red', [.33, .06, .05], 0.3, 0.5), ('glass', [.04, .06, .08], 0.0, 0.15),
-            ('wall_green', [.30, .42, .33], 0.0, 0.9), ('wall_rose', [.56, .38, .33], 0.0, 0.9), ('paint', [.80, .80, .76], 0.0, 0.8), ('bus_green', [.10, .42, .20], 0.2, 0.5),
+            ('wall_green', [.30, .42, .33], 0.0, 0.9), ('paint', [.80, .80, .76], 0.0, 0.8), ('bus_green', [.10, .42, .20], 0.2, 0.5),
             ('canvas', [.24, .28, .19], 0.0, 1.0), ('banner', [.30, .03, .05], 0.0, 0.9), ('crack_edge', [.05, .02, .09], 0.0, 1.0), ('sand', [.52, .45, .32], 0.0, 1.0), ('warning', [.85, .33, .05], 0.0, 0.6),
             ('play_yellow', [.75, .48, .06], 0.0, 0.6), ('play_blue', [.07, .25, .50], 0.0, 0.6),
             ('far_town', [.34, .40, .50], 0.0, 1.0), ('far_ground', [.62, .62, .58], 0.0, 1.0)):
@@ -650,7 +615,7 @@ def road(name, line, half, others=(), walk=0.0, marks=True):
                 strip('concrete', k, low, high, .14)
                 strip('concrete', k, *((half, half, 0, .14) if side > 0 else (-half, -half, .14, 0)))
                 if walk:
-                    strip('road_top', k, *sorted((side * outer, side * (outer + walk))), .13)
+                    strip('walk', k, *sorted((side * outer, side * (outer + walk))), .13)
                     outer += walk
             # Snow lies against the edge, so that nobody sees under the road
             edge = 0 if crossing else .14
@@ -754,15 +719,6 @@ def fence():
                 s.box('concrete', (x - 1.44 + .72 * i, -.08, .55 + .8 * j), (.42, .1, .42), 0, 45, solid=False)
         s.box('roof_snow', (x, 0, 2.63), (3.8, .2, .08), solid=False)
     s.collide((0, 0, 1.5), (20, .4, 4))
-    return s
-
-
-def barrier():
-    s = Shape('barrier')
-    s.box('concrete', (0, 0, .15), (2.6, .7, .5), solid=False)
-    s.box('concrete', (0, 0, .65), (2.6, .32, .6), solid=False)
-    s.box('warning', (0, 0, .82), (2.62, .34, .12), solid=False)
-    s.collide((0, 0, .4), (2.6, .7, 1.2))
     return s
 
 
@@ -883,7 +839,7 @@ def furnish_the_town(level, on_ground):
         place(level, booth, p(x, y), a, f'booth_{k + 1}')
     for k, (x, y, a) in enumerate(((190, 246, 180), (330, 296, 90), (440, 268, 180), (556, 270, 0), (360, 312, 90))):
         place(level, bins, p(x, y), a, f'trash_{k + 1}')
-    wreck, lorry, block, closed = bus(), truck(), barrier(), road_closed()
+    wreck, lorry, block, closed = bus(), truck(), art.Scan('barrier', .95), road_closed()
     for k, (x, y, a) in enumerate(((299, 373.5, -14), (520, 437, 128))):
         place(level, wreck, p(x, y, .05), a, f'bus_{k + 1}')
     place(level, lorry, p(400, 383, .05), 164, 'truck_street')
@@ -993,21 +949,6 @@ def bridge():
     return s
 
 
-def bus_stop():
-    s = Shape('bus_stop')
-    s.box('concrete', (0, 0, -.35), (12, 7, 1.0))
-    s.box('steel', (0, 2.2, 2.9), (7, 3.2, .16))
-    s.box('roof_snow', (0, 2.2, 3.06), (6.9, 3.1, .18), solid=False, skip='b')
-    s.box('panel_white', (0, 3.6, 1.4), (6.8, .1, 2.6))
-    for x in (-3.3, 3.3):
-        s.box('steel', (x, 2.2, 1.5), (.12, 2.8, 2.8))
-    s.box('wood', (0, 3.0, .6), (4.5, .5, .1), solid=False)
-    s.box('neon', (0, .62, 2.9), (7, .05, .1), solid=False)
-    s.box('steel', (4.8, .2, 1.7), (.1, .1, 3.2), solid=False)
-    s.box('neon', (4.8, .1, 3.0), (.7, .08, .7), solid=False)
-    return s
-
-
 def lamp_post():
     s = Shape('lamp_post')
     s.box('steel', (0, 0, 3), (.16, .16, 7))
@@ -1100,25 +1041,16 @@ def bench():
     return s
 
 
-def snowbank():
-    """What the last snow plough pushed off the road, 9 m long"""
-    s, rng = Shape('snowbank'), np.random.default_rng(61)
-    points = np.zeros((13, 6, 3))
-    for i in range(13):
-        end = sin(pi * i / 12) ** .5
-        top = end * rng.uniform(.45, .8)
-        for j in range(6):
-            points[i, j] = (-4.5 + .75 * i, (-1.1 + .44 * j) * (.5 + .5 * end) + rng.uniform(-.06, .06), -.15 + top * sin(pi * j / 5) ** 1.3)
-    for i in range(12):
-        for j in range(5):
-            s.face('roof_snow', [points[i, j], points[i + 1, j], points[i + 1, j + 1], points[i, j + 1]])
-    return s
+def winter_trees():
+    """Places a bare tree, or one covered with frost in the rich part of the zone"""
+    bare, frosted = [bare_tree(k) for k in range(3)], art.frosted_trees()
+    return lambda level, k, position, angle, key: place(level, frosted[k % 2] if hypot(*(np.array(position[:2]) - STOP)) < 95 else bare[k], position, angle, key)
 
 
 def furnish_the_yards(level, on_ground, houses):
     """Trees, cars, benches, a playground and heaps of snow between the houses and along the street"""
     rng = np.random.default_rng(77)
-    trees, cars, seat, heap = [bare_tree(k) for k in range(3)], [car('car_paint'), car('car_red')], bench(), snowbank()
+    plant, cars, seat, heap = winter_trees(), [car('car_paint'), car('car_red')], bench(), art.snowdrift('snowbank', 9, 2.2, .7, 61)
     taken = [(*STOP, 9), (*at(250, 300), 11)]
     walls = [(*at(x + w / 2, y + h / 2), w / 2, h / 2) for x, y, w, h, *_ in houses]
     walls += [(*at(x, y), w / 2, h / 2) for x, y, w, h in ((345, 352, 32, 14), (322, 399, 26, 14), (276, 338, 20, 14), (509, 372, 17, 14), (236, 345, 4, 4), (243, 345, 4, 4),
@@ -1148,7 +1080,7 @@ def furnish_the_yards(level, on_ground, houses):
                 place(level, heap, on_ground(*(STREET[n] + side * 8.7 * across)), angle + rng.uniform(-4, 4) + 180 * (side > 0), f'snowbank_{count}')
             p = STREET[n] + side * rng.uniform(10.5, 12.5) * across
             if free(*p, 3.5, 9.5):
-                place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'street_tree_{count}')
+                plant(level, int(rng.integers(3)), on_ground(*p), rng.uniform(0, 360), f'street_tree_{count}')
                 taken.append((*p, 3))
     for k, (x, y, a) in enumerate(((165, 252, 88), (165, 262, 93), (165, 281, 90), (300, 252, 2), (314, 253, 178), (372, 262, 90), (372, 281, 86), (478, 250, 92),
                                    (545, 262, 4), (572, 262, 176),
@@ -1163,7 +1095,7 @@ def furnish_the_yards(level, on_ground, houses):
         p = at(rng.uniform(100, 660), rng.uniform(210, 425))
         if done < 95 and free(*p, 4, 9):
             done += 1
-            place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'yard_tree_{done}')
+            plant(level, int(rng.integers(3)), on_ground(*p), rng.uniform(0, 360), f'yard_tree_{done}')
             taken.append((*p, 5))
     shrub, weeds, done = bush(), [grass_patch(k) for k in range(3)], 0
     for _ in range(3000):
@@ -1263,7 +1195,7 @@ def garage_row():
 def furnish_the_land(level, on_ground):
     """Groves, bushes of dry grass, reeds, stones and a power line fill the ground between the places"""
     rng = np.random.default_rng(91)
-    trees, stones, patches, reed = [bare_tree(k) for k in range(3)], [boulder(k) for k in range(3)], [grass_patch(k) for k in range(3)], reeds()
+    plant, stones, patches, reed = winter_trees(), [boulder(k) for k in range(3)], [grass_patch(k) for k in range(3)], reeds()
     ways = [line[::2] for line in (STREET, STORY, STEPPE_ROAD, POST_PATH, *LANES)]
     from_way = lambda p: min(np.hypot(line[:, 0] - p[0], line[:, 1] - p[1]).min() for line in ways)
     from_river = lambda p: np.hypot(RIVER[:, 0] - p[0], RIVER[:, 1] - p[1]).min()
@@ -1294,7 +1226,7 @@ def furnish_the_land(level, on_ground):
             if inside(p) and from_way(p) > 6 and from_river(p) > 26 and not in_place(p) and not under_viaduct(p) and all(hypot(*(p - q)) > 4 for q in taken):
                 trees_done += 1
                 taken.append(p)
-                place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'grove_tree_{trees_done}')
+                plant(level, int(rng.integers(3)), on_ground(*p), rng.uniform(0, 360), f'grove_tree_{trees_done}')
 
     stone = 0
     for k in range(2000):
@@ -2244,11 +2176,17 @@ VIOLET, WARM, CYAN = [.52, .22, 1.0], [1.0, .55, .22], [.20, .80, 1.0]
 def furnish_with_magic(level, on_ground):
     level.add('Mood', [
         ('AZ::Render::EditorPostFxLayerComponent', {}),
+        # Everything that glows gets a halo, corners and contacts with the ground get darker
+        ('AZ::Render::EditorBloomComponent', {'Controller': {'Configuration': {
+            'Enabled': True, 'Threshold': 1.0, 'Knee': .5, 'Intensity': .22, 'BicubicEnabled': True, 'KernelSizeScale': .8}}}),
+        ('AZ::Render::EditorAoComponent', {'Controller': {'Configuration': {
+            'Enabled': True, 'AoMethod': 1, 'GtaoStrength': 1.3, 'GtaoPower': 1.4, 'GtaoWorldRadius': 1.6, 'GtaoMaxDepth': 160.0}}}),
+        ('AZ::Render::EditorVignetteComponent', {'Controller': {'Configuration': {'Enabled': True, 'Intensity': .22}}}),
         ('AZ::Render::EditorDeferredFogComponent', {'Controller': {'Configuration': {
-            'Enabled': True, 'FogColor': [.40, .24, .47], 'FogStartDistance': 25.0, 'FogEndDistance': 800.0, 'FogDensityClamp': .34, 'FogMode': 0,
+            'Enabled': True, 'FogColor': [.44, .34, .62], 'FogStartDistance': 60.0, 'FogEndDistance': 900.0, 'FogDensityClamp': .42, 'FogMode': 0,
             'UseNoiseTextureShaderOption': False, 'EnableFogLayerShaderOption': False}}}),
         ('AZ::Render::EditorHDRColorGradingComponent', {'Controller': {'Configuration': {
-            'Enabled': True, 'ColorGradingContrast': 8.0, 'ColorGradingPreSaturation': 6.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
+            'Enabled': True, 'ColorGradingContrast': 16.0, 'ColorGradingPreSaturation': 20.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
             'SplitToneWeight': .30, 'SplitToneShadowsColor': [.44, .40, .60], 'SplitToneHighlightsColor': [.58, .51, .43]}}})])
     place(level, sky_dome(), (0, 0, 0))
     place(level, rift_sky(), on_ground(*RIFT))
@@ -2446,13 +2384,13 @@ def make_level():
     sky = level.add('Sky', [('AZ::Render::EditorImageBasedLightComponent', SKY_LIGHT)], (0, 0, -50))
     level.add('Sun', [
         ('AZ::Render::EditorDirectionalLightComponent', {'Controller': {'Configuration': {
-            'Color': [1.0, .66, .44], 'Intensity': 2.1, 'CameraEntityId': '', 'ShadowFarClipDistance': 200.0, 'ShadowmapSize': 'Size2048', 'SplitRatio': .95,
-            'ShadowFilterMethod': 1}}})], (0, 0, 0), SUN, parent=sky)
+            'Color': [1.0, .70, .42], 'Intensity': 3.4, 'CameraEntityId': '', 'ShadowFarClipDistance': 150.0, 'ShadowmapSize': 'Size2048', 'SplitRatio': .95,
+            'ShadowFilterMethod': 1, 'PcfFilteringSampleCount': 32, 'CascadeBlendingEnabled': True}}})], (0, 0, 0), SUN, parent=sky)
 
     # The player starts by the bus stop, on its solid floor, and looks at the town
     floor = height_at(*STOP) + .25
     spawn = [level.add(f'Spawn {k + 1}', [], (STOP[0] + 1.6 * k - 2.4, STOP[1] - 1.8, floor + .15), (0, 0, -90)) for k in range(4)]
-    place(level, bus_stop(), (STOP[0], STOP[1], floor - .15))
+    place(level, art.bus_stop(), (STOP[0], STOP[1], floor - .15))
 
     on_ground = lambda x, y, up=0.0: (x, y, height_at(x, y) + up)
     # x, y, width and height on the map, floors, the way its entrances look, walls
@@ -2498,7 +2436,7 @@ def make_level():
     place(level, truck(), on_bridge(6, 2.7), degrees(BRIDGE_ANGLE) + 7, 'truck_bridge')
     place(level, wrecks[1], on_bridge(-14, -2.9), degrees(BRIDGE_ANGLE) - 12, 'car_bridge')
     for k, (x, y, a) in enumerate(((-22, 2.8, 84), (-1, -3, 96), (18, -2.6, 80), (26, 2.9, 95))):
-        place(level, barrier(), on_bridge(x, y), degrees(BRIDGE_ANGLE) + a, f'barrier_bridge_{k + 1}')
+        place(level, art.Scan('barrier', .95), on_bridge(x, y), degrees(BRIDGE_ANGLE) + a, f'barrier_bridge_{k + 1}')
     felt = yurt()
     for k in range(5):
         a = radians(72 * k + 20)
@@ -2516,9 +2454,14 @@ def make_level():
         way /= np.hypot(*way)
         side = 1 if k % 2 else -1
         p = STREET[n] + side * 7.7 * np.array([-way[1], way[0]])
+        if hypot(*(p - STOP)) < 110:
+            place(level, art.Scan('street_lamp', .4), on_ground(*p), degrees(atan2(way[1], way[0])), f'lamp_{k + 1}')
+            light(level, f'Lamp light {k + 1}', on_ground(*p, 5.6), WARM, 90, 17)
+            continue
         place(level, post, on_ground(*p), degrees(atan2(way[1], way[0])) - 90 * side, f'lamp_{k + 1}')
         light(level, f'Lamp light {k + 1}', on_ground(*(p - side * 1.6 * np.array([-way[1], way[0]])), 6.1), WARM, 220, 18)
 
+    art.dress_the_stop(level, on_ground)
     place_enemies(level)
 
     # Nobody walks off the edge of the world
@@ -2558,6 +2501,7 @@ def check_way():
         print(f'{name}: {steps[-1]:.0f} m, heights {heights.min():.1f}..{heights.max():.1f} m, steepest {slope.max():.0f} degrees')
 
 
+art.z = sys.modules[__name__]
 HEIGHT = make_height()
 MASKS = make_masks()
 if __name__ == '__main__':
@@ -2583,7 +2527,7 @@ if __name__ == '__main__':
     make_thrower()
     make_armored()
     make_drone()
-    write_material('road_top', {'roughness.factor': 0.85, 'uv.tileU': 1 / 6, 'uv.tileV': 1 / 6}, {'baseColor': 'road_basecolor.png', 'normal': 'road_normal.png'})
+    art.make_pictures()
     make_level()
     unique = sorted({json.dumps(r) for r in REFERENCES})
     (OUT / 'references.json').write_text('[\n' + ',\n'.join(unique) + '\n]\n', newline='\n')

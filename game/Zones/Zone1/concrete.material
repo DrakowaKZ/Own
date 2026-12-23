@@ -2,10 +2,12 @@
     "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
     "materialTypeVersion": 5,
     "propertyValues": {
-        "roughness.factor": 0.9,
         "uv.tileU": 0.25,
         "uv.tileV": 0.25,
-        "baseColor.textureMap": "./concrete_basecolor.png",
-        "normal.textureMap": "./concrete_normal.png"
+        "roughness.lowerBound": 0.0,
+        "roughness.upperBound": 1.0,
+        "baseColor.textureMap": "./scan_concrete_basecolor.jpg",
+        "normal.textureMap": "./scan_concrete_normal.jpg",
+        "roughness.textureMap": "./scan_concrete_roughness.jpg"
     }
 }
