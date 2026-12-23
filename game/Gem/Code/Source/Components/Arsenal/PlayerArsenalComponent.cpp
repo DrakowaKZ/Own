@@ -80,8 +80,12 @@ namespace MultiplayerSample
         m_animatedSeconds = deltaTime;
     }
 
-    void PlayerArsenalComponent::OnTick([[maybe_unused]] float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
+    void PlayerArsenalComponent::OnTick(float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
     {
+        if (auto* controller = NetworkPlayerMovementComponentController::FindAutonomous(*GetEntity()))
+        {
+            controller->UpdateSmoothView(deltaTime);
+        }
         if (m_isAnimated)
         {
             m_isAnimated = false;
@@ -121,6 +125,12 @@ namespace MultiplayerSample
         if (const auto* camera = GetEntity()->FindComponent<NetworkSimplePlayerCameraComponent>())
         {
             movement.m_aimPitch = camera->GetAimAngles().GetX();
+        }
+
+        if (const auto* controller = NetworkPlayerMovementComponentController::FindAutonomous(*GetEntity()))
+        {
+            movement.m_offset = controller->GetSmoothView().m_offset;
+            movement.m_yawOffset = controller->GetSmoothView().m_yaw;
         }
 
         m_visuals.Update(GetWeapon(), movement, deltaTime);

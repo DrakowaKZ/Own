@@ -222,6 +222,10 @@ namespace MultiplayerSample
             playerInput->m_sprint = false;
         }
 
+#if AZ_TRAIT_CLIENT
+        const ViewStep lastStep = GetViewStep();
+#endif
+
         const bool wasOnGround = GetWasOnGround();
         bool onGround = GetOnGround();
 
@@ -299,10 +303,70 @@ namespace MultiplayerSample
         // At the end, track whether or not we were on the ground for this input so we can compare states when processing the next input.
         SetWasOnGround(onGround);
 
+#if AZ_TRAIT_CLIENT
+        if (IsNetEntityRoleAutonomous())
+        {
+            m_lastStep = lastStep;
+            m_newStep = GetViewStep();
+            if (!GetNetBindComponent()->IsReprocessingInput())
+            {
+                m_stepSeconds = deltaTime;
+                m_newInputSeconds += deltaTime;
+            }
+        }
+#endif
+
 #if AZ_TRAIT_SERVER
         ReturnFromTheVoid();
 #endif
     }
+
+#if AZ_TRAIT_CLIENT
+    NetworkPlayerMovementComponentController::ViewStep NetworkPlayerMovementComponentController::GetViewStep()
+    {
+        ViewStep step;
+        step.m_position = GetEntity()->GetTransform()->GetWorldTranslation();
+        step.m_aimAngles = GetNetworkSimplePlayerCameraComponentController()->GetAimAngles();
+        return step;
+    }
+
+    void NetworkPlayerMovementComponentController::UpdateSmoothView(float deltaTime)
+    {
+        // Right after a step, less than one frame can have passed since it was due
+        const bool hasStepped = m_newInputSeconds > 0.0f;
+        m_secondsSinceStep = AZ::GetClamp(m_secondsSinceStep + deltaTime - m_newInputSeconds, 0.0f, hasStepped ? deltaTime : m_stepSeconds);
+        m_newInputSeconds = 0.0f;
+
+        const ViewStep now = GetViewStep();
+        m_smoothView = SmoothView();
+
+        // Somebody else moved the player, or it was a teleport
+        constexpr float FarthestStep = 2.0f;
+        if (m_stepSeconds <= 0.0f || !now.m_position.IsClose(m_newStep.m_position, 0.01f) ||
+            m_lastStep.m_position.GetDistance(m_newStep.m_position) > FarthestStep)
+        {
+            return;
+        }
+
+        const float remaining = 1.0f - AZStd::min(m_secondsSinceStep / m_stepSeconds, 1.0f);
+        m_smoothView.m_offset = (m_lastStep.m_position - m_newStep.m_position) * remaining;
+        m_smoothView.m_yaw = NormalizeHeading(m_lastStep.m_aimAngles.GetZ() - m_newStep.m_aimAngles.GetZ()) * remaining;
+        m_smoothView.m_pitch = (m_lastStep.m_aimAngles.GetX() - m_newStep.m_aimAngles.GetX()) * remaining;
+    }
+
+    const NetworkPlayerMovementComponentController::SmoothView& NetworkPlayerMovementComponentController::GetSmoothView() const
+    {
+        return m_smoothView;
+    }
+
+    NetworkPlayerMovementComponentController* NetworkPlayerMovementComponentController::FindAutonomous(const AZ::Entity& player)
+    {
+        auto* movement = player.FindComponent<NetworkPlayerMovementComponent>();
+        return movement != nullptr && movement->IsNetEntityRoleAutonomous()
+            ? static_cast<NetworkPlayerMovementComponentController*>(movement->GetController())
+            : nullptr;
+    }
+#endif
 
 #if AZ_TRAIT_SERVER
     void NetworkPlayerMovementComponentController::ReturnFromTheVoid()

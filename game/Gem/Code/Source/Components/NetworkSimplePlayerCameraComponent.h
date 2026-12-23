@@ -11,6 +11,10 @@
 #include <AzCore/Component/TickBus.h>
 #include <AzFramework/Physics/Common/PhysicsTypes.h>
 
+#if AZ_TRAIT_CLIENT
+#   include <AzFramework/Input/Events/InputChannelEventListener.h>
+#endif
+
 namespace AzPhysics
 {
     class SceneInterface;
@@ -21,6 +25,9 @@ namespace MultiplayerSample
     class NetworkSimplePlayerCameraComponentController
         : public NetworkSimplePlayerCameraComponentControllerBase
         , private AZ::TickBus::Handler
+#if AZ_TRAIT_CLIENT
+        , private AzFramework::InputChannelEventListener
+#endif
     {
     public:
         NetworkSimplePlayerCameraComponentController(NetworkSimplePlayerCameraComponent& parent);
@@ -50,7 +57,21 @@ namespace MultiplayerSample
         //! Takes over the level's camera. In a small level the player can appear before the camera does.
         bool FindActiveCamera();
 
-        void ApplySpringArm(AZ::Transform& inOutTransform) const;
+        //! maxDistance: how far the camera may go from the player.
+        void ApplySpringArm(AZ::Transform& inOutTransform, float maxDistance) const;
+
+#if AZ_TRAIT_CLIENT
+        //! AzFramework::InputChannelEventListener interface
+        bool OnInputChannelEventFiltered(const AzFramework::InputChannel& inputChannel) override;
+
+        //! Where the camera is drawn: smooth between two network inputs, and as far away as the mouse wheel says.
+        AZ::Transform GetViewTransform(float deltaTime);
+
+        float m_wantedDistance = 0.0f; //!< Meters, set by the mouse wheel
+        float m_viewDistance = 0.0f; //!< On its way to the wanted distance
+        float m_viewHeight = 0.0f; //!< Height of the feet that the camera follows softly
+        bool m_hasViewHeight = false;
+#endif
 
         AZ::EntityId m_activeCameraId;
         AZ::Entity* m_activeCameraEntity = nullptr;

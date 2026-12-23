@@ -37,6 +37,9 @@ namespace MultiplayerSample
         //! A thin glowing line that is gone in the next frame, so it has to be drawn again every frame.
         void PlayLine(PowerElement element, const AZ::Vector3& from, const AZ::Vector3& to, float width);
         void SetShielded(bool shielded);
+
+        //! From the caster's real place to the one where the caster is drawn.
+        void SetCasterOffset(const AZ::Vector3& offset);
         void Tick(float deltaTime);
 
     private:
@@ -140,6 +143,7 @@ namespace MultiplayerSample
         float GetRandom(float low, float high);
 
         AZ::EntityId m_casterId;
+        AZ::Vector3 m_casterOffset = AZ::Vector3::CreateZero();
         AZ::Render::MeshFeatureProcessorInterface* m_meshes = nullptr;
         AZ::Render::PointLightFeatureProcessorInterface* m_lightProcessor = nullptr;
         AZStd::array<Model, ShapeCount> m_models;

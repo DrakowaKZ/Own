@@ -37,6 +37,9 @@ namespace MultiplayerSample
             bool m_isCrouching = false;
             float m_verticalSpeed = 0.0f; //!< Meters per second
             bool m_isDying = false;
+            //! From the player's real place to the drawn one, which is between two network inputs
+            AZ::Vector3 m_offset = AZ::Vector3::CreateZero(); //!< In the world
+            float m_yawOffset = 0.0f;
         };
         void Update(WeaponId weapon, const Movement& movement, float deltaTime);
 

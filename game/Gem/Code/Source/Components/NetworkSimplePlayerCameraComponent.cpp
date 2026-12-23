@@ -16,6 +16,8 @@
 
 #if AZ_TRAIT_CLIENT
 #   include <DebugDraw/DebugDrawBus.h>
+#   include <AzFramework/Input/Devices/Mouse/InputDeviceMouse.h>
+#   include <Source/Components/NetworkPlayerMovementComponent.h>
 #endif
 
 namespace MultiplayerSample
@@ -55,6 +57,10 @@ namespace MultiplayerSample
             if (!m_aiEnabled)
             {
                 m_waitingForCamera = !FindActiveCamera();
+#if AZ_TRAIT_CLIENT
+                m_wantedDistance = m_viewDistance = GetMaxFollowDistance();
+                AzFramework::InputChannelEventListener::Connect();
+#endif
             }
         }
 
@@ -80,6 +86,9 @@ namespace MultiplayerSample
 
     void NetworkSimplePlayerCameraComponentController::OnDeactivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
     {
+#if AZ_TRAIT_CLIENT
+        AzFramework::InputChannelEventListener::Disconnect();
+#endif
         if(AZ::TickBus::Handler::BusIsConnected())
         { 
             AZ::TickBus::Handler::BusDisconnect();
@@ -143,7 +152,7 @@ namespace MultiplayerSample
         if (collisionEnabled)
         { 
             AZ::Transform cameraTransform = AZ::Transform::CreateFromQuaternionAndTranslation(aimRotation, targetTranslation + cameraPivotOffset);
-            ApplySpringArm(cameraTransform);
+            ApplySpringArm(cameraTransform, GetMaxFollowDistance());
             return cameraTransform;
         }
         else
@@ -181,7 +190,11 @@ namespace MultiplayerSample
             m_currentFov += (targetFov - m_currentFov) * cl_cameraSprintBlendRate;
             Camera::CameraRequestBus::Event(m_activeCameraEntity->GetId(), &Camera::CameraRequestBus::Events::SetFovDegrees, m_currentFov);
 
-            const AZ::Transform& transform = GetCameraTransform(GetEnableCollision());
+#if AZ_TRAIT_CLIENT
+            const AZ::Transform transform = GetViewTransform(deltaTime);
+#else
+            const AZ::Transform transform = GetCameraTransform(GetEnableCollision());
+#endif
             m_activeCameraEntity->GetTransform()->SetWorldTM(transform);
         }
 
@@ -197,13 +210,68 @@ namespace MultiplayerSample
         }
     }
 
-    void NetworkSimplePlayerCameraComponentController::ApplySpringArm(AZ::Transform& inOutTransform) const
+#if AZ_TRAIT_CLIENT
+    bool NetworkSimplePlayerCameraComponentController::OnInputChannelEventFiltered(const AzFramework::InputChannel& inputChannel)
+    {
+        if (inputChannel.GetInputChannelId() == AzFramework::InputDeviceMouse::Movement::Z && inputChannel.GetValue() != 0.0f)
+        {
+            constexpr float NearestDistance = 1.2f;
+            constexpr float FarthestDistance = 8.0f;
+            constexpr float NotchFactor = 1.16f;
+            // Turning the wheel away from the hand brings the camera closer. Some mice report many small turns instead of notches.
+            constexpr float NotchValue = 120.0f;
+            const float notches = AZ::GetClamp(inputChannel.GetValue() / NotchValue, -4.0f, 4.0f);
+            m_wantedDistance = AZ::GetClamp(m_wantedDistance * powf(NotchFactor, -notches), NearestDistance, FarthestDistance);
+        }
+        return false;
+    }
+
+    AZ::Transform NetworkSimplePlayerCameraComponentController::GetViewTransform(float deltaTime)
+    {
+        NetworkPlayerMovementComponentController::SmoothView view;
+        if (const auto* movement = NetworkPlayerMovementComponentController::FindAutonomous(*GetEntity()))
+        {
+            view = movement->GetSmoothView();
+        }
+        AZ::Vector3 feet = GetEntity()->GetTransform()->GetWorldTranslation() + view.m_offset;
+
+        // The camera follows jumps and steps softly
+        constexpr float HeightSpeed = 16.0f;
+        constexpr float LargestDelay = 0.6f;
+        constexpr float TeleportHeight = 3.0f;
+        if (!m_hasViewHeight || AZStd::abs(feet.GetZ() - m_viewHeight) > TeleportHeight)
+        {
+            m_viewHeight = feet.GetZ();
+            m_hasViewHeight = true;
+        }
+        m_viewHeight += (feet.GetZ() - m_viewHeight) * (1.0f - expf(-HeightSpeed * deltaTime));
+        m_viewHeight = AZ::GetClamp(m_viewHeight, feet.GetZ() - LargestDelay, feet.GetZ() + LargestDelay);
+        feet.SetZ(m_viewHeight);
+
+        constexpr float ZoomSpeed = 10.0f;
+        m_viewDistance += (m_wantedDistance - m_viewDistance) * (1.0f - expf(-ZoomSpeed * deltaTime));
+
+        const AZ::Quaternion yaw = AZ::Quaternion::CreateRotationZ(GetCameraYaw() + view.m_yaw);
+        AZ::Transform transform = AZ::Transform::CreateFromQuaternionAndTranslation(
+            yaw * AZ::Quaternion::CreateRotationX(GetCameraPitch() + view.m_pitch), feet + yaw.TransformVector(cl_cameraOffset));
+        if (GetEnableCollision())
+        {
+            ApplySpringArm(transform, m_viewDistance);
+        }
+        else
+        {
+            transform.SetTranslation(transform.GetTranslation() - transform.GetBasisY() * m_viewDistance);
+        }
+        return transform;
+    }
+#endif
+
+    void NetworkSimplePlayerCameraComponentController::ApplySpringArm(AZ::Transform& inOutTransform, float maxDistance) const
     {
         // TODO replace cl_cameraColliderSize with dynamic box based on the camera near plane world dimensions
         const AZ::EntityId ignoreEntityId = GetEntityId();
         const AZ::Vector3 cameraPivot = inOutTransform.GetTranslation();
         const AZ::Vector3 direction = -inOutTransform.GetBasisY();
-        const float maxDistance = GetMaxFollowDistance();
         float distance = maxDistance + m_currentZoom;
 
         // trace from the target to the camera position

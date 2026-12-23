@@ -337,6 +337,11 @@ namespace MultiplayerSample
         SpawnParticle(AZStd::move(line));
     }
 
+    void PowerEffects::SetCasterOffset(const AZ::Vector3& offset)
+    {
+        m_casterOffset = offset;
+    }
+
     void PowerEffects::SetShielded(bool shielded)
     {
         if (m_meshes == nullptr || shielded == m_shielded)
@@ -774,7 +779,7 @@ namespace MultiplayerSample
     {
         AZ::Vector3 position = AZ::Vector3::CreateZero();
         AZ::TransformBus::EventResult(position, m_casterId, &AZ::TransformBus::Events::GetWorldTranslation);
-        return position;
+        return position + m_casterOffset;
     }
 
     AZ::Vector3 PowerEffects::GetRandomDirection()

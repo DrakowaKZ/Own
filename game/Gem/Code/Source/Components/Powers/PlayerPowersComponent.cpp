@@ -86,6 +86,10 @@ namespace MultiplayerSample
 
     void PlayerPowersComponent::OnTick(float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
     {
+        if (const auto* movement = NetworkPlayerMovementComponentController::FindAutonomous(*GetEntity()))
+        {
+            m_effects.SetCasterOffset(movement->GetSmoothView().m_offset);
+        }
         m_effects.SetShielded(IsShielded());
         m_effects.Tick(deltaTime);
         if (IsNetEntityRoleAutonomous())

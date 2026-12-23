@@ -46,6 +46,22 @@ namespace MultiplayerSample
         void CreateInput(Multiplayer::NetworkInput& input, float deltaTime) override;
         void ProcessInput(Multiplayer::NetworkInput& input, float deltaTime) override;
 
+#if AZ_TRAIT_CLIENT
+        //! The player moves in steps, one for each network input. This tells what to draw in the frames between two steps.
+        struct SmoothView
+        {
+            AZ::Vector3 m_offset = AZ::Vector3::CreateZero(); //!< From the player's real place to the drawn one
+            float m_yaw = 0.0f; //!< Radians to add to the aim angles
+            float m_pitch = 0.0f;
+        };
+        //! Call it once in every frame, after the inputs.
+        void UpdateSmoothView(float deltaTime);
+        const SmoothView& GetSmoothView() const;
+
+        //! Null for everybody but the player who is controlled here.
+        static NetworkPlayerMovementComponentController* FindAutonomous(const AZ::Entity& player);
+#endif
+
 #if AZ_TRAIT_SERVER
         void HandleApplyImpulse(AzNetworking::IConnection* connection, const AZ::Vector3& impulse, const bool& external) override;
         void HandleSetVelocity(AzNetworking::IConnection* connection, const AZ::Vector3& velocity, const bool& external) override;
@@ -80,6 +96,20 @@ namespace MultiplayerSample
 #endif
 
 #if AZ_TRAIT_CLIENT
+        struct ViewStep
+        {
+            AZ::Vector3 m_position = AZ::Vector3::CreateZero();
+            AZ::Vector3 m_aimAngles = AZ::Vector3::CreateZero();
+        };
+        ViewStep GetViewStep();
+
+        ViewStep m_lastStep; //!< Before the newest input
+        ViewStep m_newStep; //!< And after it
+        SmoothView m_smoothView;
+        float m_stepSeconds = 0.0f; //!< Length of an input
+        float m_newInputSeconds = 0.0f; //!< Length of all inputs since the last frame
+        float m_secondsSinceStep = 0.0f;
+
         void UpdateLocalBot();
         AZ::ScheduledEvent m_updateLocalBot;
         AZ::SimpleLcgRandom m_botLcg;
