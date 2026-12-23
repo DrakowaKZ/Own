@@ -15,24 +15,24 @@ namespace MultiplayerSample
 {
     namespace
     {
-        bool s_isOpen = false;
+        bool s_isMenuOpen = false;
 
-        constexpr int DrawOrder = 1100; // In front of the loading screen
-        constexpr float ButtonWidth = 420.0f;
-        constexpr float ButtonHeight = 72.0f;
-        constexpr float ButtonStep = 92.0f;
-        constexpr float FirstButton = -40.0f; // Its top, from the middle of the screen
-        constexpr float FarAway = 5000.0f;    // Covers any screen
+        constexpr int MenuDrawOrder = 1100; // In front of the loading screen
+        constexpr float MenuButtonWidth = 420.0f;
+        constexpr float MenuButtonHeight = 72.0f;
+        constexpr float MenuButtonStep = 92.0f;
+        constexpr float MenuFirstButton = -40.0f; // Its top, from the middle of the screen
+        constexpr float MenuFarAway = 5000.0f;    // Covers any screen
 
-        const AZ::Color ShadeColor(0.01f, 0.01f, 0.04f, 0.72f);
-        const AZ::Color ButtonColor(0.05f, 0.08f, 0.17f, 0.95f);
-        const AZ::Color MarkedColor(0.05f, 0.42f, 0.55f, 0.95f);
-        const AZ::Color TitleColor(0.72f, 0.90f, 1.0f, 1.0f);
+        const AZ::Color MenuShadeColor(0.01f, 0.01f, 0.04f, 0.72f);
+        const AZ::Color MenuButtonColor(0.05f, 0.08f, 0.17f, 0.95f);
+        const AZ::Color MenuMarkedColor(0.05f, 0.42f, 0.55f, 0.95f);
+        const AZ::Color MenuTitleColor(0.72f, 0.90f, 1.0f, 1.0f);
 
         // Russian text as UTF-8 bytes: the Windows compiler would read plain Cyrillic text in the system code page
-        constexpr const char* TextTitle = "\xD0\x9A\xD3\xA8\xD0\x9A \xD0\x94\xD0\x90\xD0\x9B\xD0\x90";
-        constexpr const char* TextResume = "\xD0\x9F\xD1\x80\xD0\xBE\xD0\xB4\xD0\xBE\xD0\xBB\xD0\xB6\xD0\xB8\xD1\x82\xD1\x8C";
-        constexpr const char* TextQuit = "\xD0\x92\xD1\x8B\xD0\xB9\xD1\x82\xD0\xB8 \xD0\xB8\xD0\xB7 \xD0\xB8\xD0\xB3\xD1\x80\xD1\x8B";
+        constexpr const char* TextMenuTitle = "\xD0\x9A\xD3\xA8\xD0\x9A \xD0\x94\xD0\x90\xD0\x9B\xD0\x90";
+        constexpr const char* TextMenuResume = "\xD0\x9F\xD1\x80\xD0\xBE\xD0\xB4\xD0\xBE\xD0\xBB\xD0\xB6\xD0\xB8\xD1\x82\xD1\x8C";
+        constexpr const char* TextMenuQuit = "\xD0\x92\xD1\x8B\xD0\xB9\xD1\x82\xD0\xB8 \xD0\xB8\xD0\xB7 \xD0\xB8\xD0\xB3\xD1\x80\xD1\x8B";
     }
 
     GameMenu::GameMenu()
@@ -42,7 +42,7 @@ namespace MultiplayerSample
 
     bool GameMenu::IsOpen()
     {
-        return s_isOpen;
+        return s_isMenuOpen;
     }
 
     void GameMenu::Activate()
@@ -63,22 +63,22 @@ namespace MultiplayerSample
         {
             return;
         }
-        s_isOpen = true;
-        m_canvas.SetOrder(DrawOrder);
+        s_isMenuOpen = true;
+        m_canvas.SetOrder(MenuDrawOrder);
         m_marked = Button::Count;
         m_pressed = Button::Count;
         m_size = m_canvas.GetSize();
 
         const float middle = -m_size.GetY() * 0.5f;
-        m_canvas.AddImage("Shade", -FarAway, -FarAway, FarAway, FarAway, ShadeColor);
-        const AZ::EntityId title = m_canvas.AddText("Title", -500.0f, middle - 210.0f, 500.0f, middle - 90.0f, TextTitle, 76.0f);
-        HudCanvas::SetTextColor(title, TitleColor);
-        const AZStd::array<const char*, ButtonCount> labels = { { TextResume, TextQuit } };
+        m_canvas.AddImage("Shade", -MenuFarAway, -MenuFarAway, MenuFarAway, MenuFarAway, MenuShadeColor);
+        const AZ::EntityId title = m_canvas.AddText("Title", -500.0f, middle - 210.0f, 500.0f, middle - 90.0f, TextMenuTitle, 76.0f);
+        HudCanvas::SetTextColor(title, MenuTitleColor);
+        const AZStd::array<const char*, ButtonCount> labels = { { TextMenuResume, TextMenuQuit } };
         for (size_t i = 0; i < ButtonCount; ++i)
         {
-            const float top = middle + FirstButton + ButtonStep * static_cast<float>(i);
-            m_buttons[i] = m_canvas.AddImage("Button", -ButtonWidth * 0.5f, top, ButtonWidth * 0.5f, top + ButtonHeight, ButtonColor);
-            m_canvas.AddText("Label", -ButtonWidth * 0.5f, top, ButtonWidth * 0.5f, top + ButtonHeight, labels[i], 34.0f);
+            const float top = middle + MenuFirstButton + MenuButtonStep * static_cast<float>(i);
+            m_buttons[i] = m_canvas.AddImage("Button", -MenuButtonWidth * 0.5f, top, MenuButtonWidth * 0.5f, top + MenuButtonHeight, MenuButtonColor);
+            m_canvas.AddText("Label", -MenuButtonWidth * 0.5f, top, MenuButtonWidth * 0.5f, top + MenuButtonHeight, labels[i], 34.0f);
         }
 
         AzFramework::InputSystemCursorRequestBus::EventResult(m_cursorBefore, AzFramework::InputDeviceMouse::Id,
@@ -89,11 +89,11 @@ namespace MultiplayerSample
 
     void GameMenu::Close()
     {
-        if (!s_isOpen)
+        if (!s_isMenuOpen)
         {
             return;
         }
-        s_isOpen = false;
+        s_isMenuOpen = false;
         m_canvas.Destroy();
         AzFramework::InputSystemCursorRequestBus::Event(AzFramework::InputDeviceMouse::Id,
             &AzFramework::InputSystemCursorRequests::SetSystemCursorState,
@@ -121,8 +121,8 @@ namespace MultiplayerSample
         const float y = (cursor.GetY() - 0.5f) * m_size.GetY();
         for (size_t i = 0; i < ButtonCount; ++i)
         {
-            const float top = FirstButton + ButtonStep * static_cast<float>(i);
-            if (AZ::Abs(x) <= ButtonWidth * 0.5f && y >= top && y <= top + ButtonHeight)
+            const float top = MenuFirstButton + MenuButtonStep * static_cast<float>(i);
+            if (AZ::Abs(x) <= MenuButtonWidth * 0.5f && y >= top && y <= top + MenuButtonHeight)
             {
                 return static_cast<Button>(i);
             }
@@ -132,7 +132,7 @@ namespace MultiplayerSample
 
     void GameMenu::Update()
     {
-        if (!s_isOpen)
+        if (!s_isMenuOpen)
         {
             return;
         }
@@ -149,7 +149,7 @@ namespace MultiplayerSample
             m_marked = marked;
             for (size_t i = 0; i < ButtonCount; ++i)
             {
-                HudCanvas::SetImageColor(m_buttons[i], static_cast<Button>(i) == marked ? MarkedColor : ButtonColor);
+                HudCanvas::SetImageColor(m_buttons[i], static_cast<Button>(i) == marked ? MenuMarkedColor : MenuButtonColor);
             }
         }
     }
@@ -159,7 +159,7 @@ namespace MultiplayerSample
         const AzFramework::InputChannelId& channel = inputChannel.GetInputChannelId();
         if (channel == AzFramework::InputDeviceKeyboard::Key::Escape && inputChannel.IsStateBegan())
         {
-            if (s_isOpen)
+            if (s_isMenuOpen)
             {
                 Close();
             }
@@ -168,7 +168,7 @@ namespace MultiplayerSample
                 Open();
             }
         }
-        else if (s_isOpen && channel == AzFramework::InputDeviceMouse::Button::Left)
+        else if (s_isMenuOpen && channel == AzFramework::InputDeviceMouse::Button::Left)
         {
             // A button works when the mouse goes down and up on it, so that the click does not become an attack
             if (inputChannel.IsStateBegan())

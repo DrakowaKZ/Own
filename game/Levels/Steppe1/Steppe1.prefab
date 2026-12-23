@@ -1569,6 +1569,7 @@
                     "Entity_[82740011839789]",
                     "Entity_[139140579382538]",
                     "Entity_[137873962687919]",
+                    "Entity_[14080047917067]",
                     "Entity_[21774466098777]",
                     "Entity_[116134875826057]",
                     "Entity_[82271791925792]",
@@ -350338,9 +350339,9 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            -248.0,
-                            318.0,
-                            4.6995
+                            -352.0,
+                            336.0,
+                            4.626
                         ],
                         "Rotate": [
                             0.0,
@@ -350462,14 +350463,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            -168.0,
+                            -248.0,
                             318.0,
-                            4.7535
+                            4.6995
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            60.0
+                            90.0
                         ]
                     }
                 },
@@ -350586,14 +350587,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            -85.0,
-                            294.0,
-                            4.715
+                            -168.0,
+                            318.0,
+                            4.7535
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            120.0
+                            60.0
                         ]
                     }
                 },
@@ -350710,14 +350711,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            28.0,
-                            236.0,
-                            5.1463
+                            -85.0,
+                            294.0,
+                            4.715
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            60.0
+                            120.0
                         ]
                     }
                 },
@@ -350834,14 +350835,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            50.0,
-                            70.0,
-                            3.8197
+                            28.0,
+                            236.0,
+                            5.1463
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            90.0
+                            60.0
                         ]
                     }
                 },
@@ -350958,14 +350959,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            144.0,
-                            18.0,
-                            3.4184
+                            50.0,
+                            70.0,
+                            3.8197
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            100.0
+                            90.0
                         ]
                     }
                 },
@@ -351082,14 +351083,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            226.0,
-                            -320.0,
-                            4.3346
+                            144.0,
+                            18.0,
+                            3.4184
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            -60.0
+                            100.0
                         ]
                     }
                 },
@@ -351206,14 +351207,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            168.0,
-                            -312.0,
-                            3.7395
+                            226.0,
+                            -320.0,
+                            4.3346
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            -80.0
+                            -60.0
                         ]
                     }
                 },
@@ -351330,14 +351331,14 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            100.0,
-                            -322.0,
-                            3.5495
+                            168.0,
+                            -312.0,
+                            3.7395
                         ],
                         "Rotate": [
                             0.0,
                             0.0,
-                            -90.0
+                            -80.0
                         ]
                     }
                 },
@@ -351454,9 +351455,9 @@
                     "Parent Entity": "Entity_[1146574390643]",
                     "Transform Data": {
                         "Translate": [
-                            28.0,
-                            -344.0,
-                            4.2413
+                            100.0,
+                            -322.0,
+                            3.5495
                         ],
                         "Rotate": [
                             0.0,
@@ -351565,6 +351566,130 @@
                 "Component_[4421819629870148279]": {
                     "$type": "EditorVisibilityComponent",
                     "Id": 4421819629870148279
+                }
+            }
+        },
+        "Entity_[14080047917067]": {
+            "Id": "Entity_[14080047917067]",
+            "Name": "Shard 11",
+            "Components": {
+                "Component_[8682965705988505022]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 8682965705988505022,
+                    "Parent Entity": "Entity_[1146574390643]",
+                    "Transform Data": {
+                        "Translate": [
+                            28.0,
+                            -344.0,
+                            4.2413
+                        ],
+                        "Rotate": [
+                            0.0,
+                            0.0,
+                            -90.0
+                        ]
+                    }
+                },
+                "Component_[30118995015749078]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 30118995015749078,
+                    "m_template": {
+                        "$type": "NetBindComponent"
+                    }
+                },
+                "Component_[3191131008219899250]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 3191131008219899250,
+                    "m_template": {
+                        "$type": "Multiplayer::NetworkTransformComponent"
+                    }
+                },
+                "Component_[796676992968684470]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 796676992968684470,
+                    "m_template": {
+                        "$type": "MultiplayerSample::NetworkHealthComponent",
+                        "MaxHealth": 110.0
+                    }
+                },
+                "Component_[8201831360911696048]": {
+                    "$type": "GenericComponentWrapper",
+                    "Id": 8201831360911696048,
+                    "m_template": {
+                        "$type": "MultiplayerSample::EnemyComponent",
+                        "Kind": 0
+                    }
+                },
+                "Component_[2192262209664195507]": {
+                    "$type": "EditorColliderComponent",
+                    "Id": 2192262209664195507,
+                    "ColliderConfiguration": {
+                        "Position": [
+                            0.0,
+                            0.0,
+                            1.1
+                        ],
+                        "MaterialSlots": {
+                            "Slots": [
+                                {
+                                    "Name": "Entire object"
+                                }
+                            ]
+                        }
+                    },
+                    "ShapeConfiguration": {
+                        "ShapeType": 2,
+                        "Capsule": {
+                            "Height": 2.2,
+                            "Radius": 0.6
+                        }
+                    },
+                    "DebugDrawSettings": {
+                        "LocallyEnabled": false
+                    }
+                },
+                "Component_[657533475302207908]": {
+                    "$type": "EditorRigidBodyComponent",
+                    "Id": 657533475302207908,
+                    "Configuration": {
+                        "entityId": "",
+                        "Gravity Enabled": false,
+                        "Kinematic": true,
+                        "Compute Mass": false,
+                        "Mass": 400.0
+                    }
+                },
+                "Component_[8688685236317255599]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 8688685236317255599
+                },
+                "Component_[2728612728616468632]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 2728612728616468632
+                },
+                "Component_[5561604128347345342]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 5561604128347345342
+                },
+                "Component_[2603240755034396930]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 2603240755034396930
+                },
+                "Component_[2083941559734909599]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 2083941559734909599
+                },
+                "Component_[3695536822994032574]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 3695536822994032574
+                },
+                "Component_[2075105016191520486]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 2075105016191520486
+                },
+                "Component_[2680236120888210564]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 2680236120888210564
                 }
             }
         },
