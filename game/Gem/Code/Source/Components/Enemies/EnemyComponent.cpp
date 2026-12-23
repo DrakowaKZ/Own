@@ -7,6 +7,7 @@
 
 #include <Source/Components/Enemies/EnemyComponent.h>
 
+#include <Source/Components/NetworkHealthComponent.h>
 #include <Source/Components/Powers/PlayerPowersComponent.h>
 #include <Source/Powers/PowerHits.h>
 #include <Multiplayer/Components/NetBindComponent.h>
@@ -24,13 +25,13 @@ namespace MultiplayerSample
     {
         AZStd::vector<EnemyComponent*> s_enemies;
 
+#if AZ_TRAIT_SERVER
+        constexpr AZ::TimeMs UpdateMs{ 33 };
+
         AZ::Vector3 Flat(const AZ::Vector3& v)
         {
             return AZ::Vector3(v.GetX(), v.GetY(), 0.0f);
         }
-
-#if AZ_TRAIT_SERVER
-        constexpr AZ::TimeMs UpdateMs{ 33 };
 
         AzPhysics::SceneQueryHits QueryWorld(const AzPhysics::SceneQueryRequest& request)
         {

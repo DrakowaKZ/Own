@@ -423,7 +423,7 @@ def make_building_materials():
             ('play_yellow', [.75, .48, .06], 0.0, 0.6), ('play_blue', [.07, .25, .50], 0.0, 0.6),
             ('far_town', [.34, .40, .50], 0.0, 1.0), ('far_ground', [.62, .62, .58], 0.0, 1.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'metallic.factor': metal, 'roughness.factor': rough}, {})
-    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('crack', [.50, .14, 1.0], 4.2), ('lamp', [1.0, .72, .40], 5.0), ('fire', [1.0, .36, .06], 5.0)):
+    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('crack', [.50, .14, 1.0], 4.2), ('lamp', [1.0, .50, .17], 4.0), ('fire', [1.0, .36, .06], 5.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'emissive.enable': True, 'emissive.color': [*color, 1.0], 'emissive.intensity': power,
                               'roughness.factor': 0.4}, {})
 
@@ -1542,8 +1542,9 @@ def make_sky():
     turn, up = np.meshgrid(turn, up)
     rgb, _ = paint_sky(np.stack([np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)], -1))
     rgb = rgb ** 2.2
+    rgb = rgb * .5 + (rgb @ np.array([.30, .59, .11]))[..., None] * .5  # Shadows on the snow stay calm
     below = smooth(0, -6, np.degrees(up))[..., None]
-    save_rgb('sky_iblglobalcm.png', rgb * (1 - below) + np.array([.21, .16, .27]) * below)
+    save_rgb('sky_iblglobalcm.png', rgb * (1 - below) + np.array([.21, .18, .24]) * below)
 
 
 def sky_dome():
@@ -1947,7 +1948,7 @@ def place_enemies(level):
             wrap({'$type': 'NetBindComponent'}), wrap({'$type': 'Multiplayer::NetworkTransformComponent'}),
             wrap({'$type': 'MultiplayerSample::NetworkHealthComponent', 'MaxHealth': 110.0}), wrap({'$type': 'MultiplayerSample::EnemyComponent', 'Kind': 0}),
             ('EditorColliderComponent', {'ColliderConfiguration': {'Position': [0.0, 0.0, 1.1], 'MaterialSlots': {'Slots': [{'Name': 'Entire object'}]}},
-                                         'ShapeConfiguration': {'ShapeType': 2, 'Capsule': {'Configuration': {'Height': 2.2, 'Radius': 0.6}}},
+                                         'ShapeConfiguration': {'ShapeType': 2, 'Capsule': {'Height': 2.2, 'Radius': 0.6}},
                                          'DebugDrawSettings': {'LocallyEnabled': False}}),
             ('EditorRigidBodyComponent', {'Configuration': {'entityId': '', 'Gravity Enabled': False, 'Kinematic': True, 'Compute Mass': False, 'Mass': 400.0}})],
             (*spot, surface(*spot) + .02), (0, 0, angle))
@@ -1958,7 +1959,7 @@ def light(level, name, position, color, candela, reach):
         'LightType': 6, 'Color': color, 'IntensityMode': 1, 'Intensity': float(candela), 'AttenuationRadiusMode': 0, 'AttenuationRadius': float(reach)}}})], position)
 
 
-VIOLET, WARM, CYAN = [.52, .22, 1.0], [1.0, .62, .28], [.20, .80, 1.0]
+VIOLET, WARM, CYAN = [.52, .22, 1.0], [1.0, .55, .22], [.20, .80, 1.0]
 
 
 def furnish_with_magic(level, on_ground):
@@ -1968,7 +1969,7 @@ def furnish_with_magic(level, on_ground):
             'Enabled': True, 'FogColor': [.40, .24, .47], 'FogStartDistance': 25.0, 'FogEndDistance': 800.0, 'FogDensityClamp': .34, 'FogMode': 0,
             'UseNoiseTextureShaderOption': False, 'EnableFogLayerShaderOption': False}}}),
         ('AZ::Render::EditorHDRColorGradingComponent', {'Controller': {'Configuration': {
-            'Enabled': True, 'ColorGradingContrast': 8.0, 'ColorGradingPreSaturation': 14.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
+            'Enabled': True, 'ColorGradingContrast': 8.0, 'ColorGradingPreSaturation': 6.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
             'SplitToneWeight': .30, 'SplitToneShadowsColor': [.44, .40, .60], 'SplitToneHighlightsColor': [.58, .51, .43]}}})])
     place(level, sky_dome(), (0, 0, 0))
     place(level, rift_sky(), on_ground(*RIFT))
@@ -2237,7 +2238,7 @@ def make_level():
         side = 1 if k % 2 else -1
         p = STREET[n] + side * 7.7 * np.array([-way[1], way[0]])
         place(level, post, on_ground(*p), degrees(atan2(way[1], way[0])) - 90 * side, f'lamp_{k + 1}')
-        light(level, f'Lamp light {k + 1}', on_ground(*(p - side * 1.6 * np.array([-way[1], way[0]])), 6.1), WARM, 55, 15)
+        light(level, f'Lamp light {k + 1}', on_ground(*(p - side * 1.6 * np.array([-way[1], way[0]])), 6.1), WARM, 220, 18)
 
     place_enemies(level)
 
