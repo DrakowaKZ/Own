@@ -28,12 +28,16 @@ namespace MultiplayerSample
 
         void Show();
         void Layout();
+        //! The engine's status text would lie on top of the picture.
+        void HideStatusText();
+        void RestoreStatusText();
         //! How far the loading really is, from 0 to 1.
         float GetProgress(float deltaTime);
 
         HudCanvas m_canvas;
         AZ::EntityId m_back;
         AZ::EntityId m_picture;
+        AZ::EntityId m_frame;
         AZ::EntityId m_track;
         AZ::EntityId m_fill;
         AZ::EntityId m_text;
@@ -46,5 +50,7 @@ namespace MultiplayerSample
         float m_heroSeconds = 0.0f;
         float m_calmSeconds = 0.0f;
         float m_alpha = 1.0f;
+        int m_displayInfo = 0;
+        bool m_hasConnectionStatus = false;
     };
 }

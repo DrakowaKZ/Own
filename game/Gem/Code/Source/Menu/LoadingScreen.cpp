@@ -9,6 +9,7 @@
 
 #include <Source/Components/Powers/PlayerPowersComponent.h>
 #include <Multiplayer/IMultiplayer.h>
+#include <AzCore/Console/IConsole.h>
 #include <AzCore/Interface/Interface.h>
 
 namespace MultiplayerSample
@@ -22,11 +23,12 @@ namespace MultiplayerSample
         constexpr const char* LoadingPicturePath = "uicanvases/splashscreen/kokdala_loading.png";
         constexpr float LoadingPictureWidth = 1672.0f;
         constexpr float LoadingPictureHeight = 941.0f;
-        // The inside of the bar that is painted on the picture, in its pixels
-        constexpr float LoadingBarLeft = 58.0f;
-        constexpr float LoadingBarRight = 731.0f;
-        constexpr float LoadingBarTop = 882.0f;
-        constexpr float LoadingBarBottom = 890.0f;
+        // Covers the bar that is painted on the picture, in its pixels, together with the soft edge of its light
+        constexpr float LoadingBarLeft = 52.0f;
+        constexpr float LoadingBarRight = 736.0f;
+        constexpr float LoadingBarTop = 879.0f;
+        constexpr float LoadingBarBottom = 894.0f;
+        constexpr float LoadingBarFrame = 1.5f;
 
         // Russian text as UTF-8 bytes: the Windows compiler would read plain Cyrillic text in the system code page
         constexpr const char* TextLoading = "\xD0\x9A\xD3\xA8\xD0\x9A \xD0\x94\xD0\x90\xD0\x9B\xD0\x90. \xD0\x97\xD0\xB0\xD0\xB3\xD1\x80\xD1\x83\xD0\xB7\xD0\xBA\xD0\xB0 \xD0\xBC\xD0\xB8\xD1\x80\xD0\xB0";
@@ -104,6 +106,43 @@ namespace MultiplayerSample
         return isConnected ? 0.25f : 0.10f;
     }
 
+    void LoadingScreen::HideStatusText()
+    {
+        auto* console = AZ::Interface<AZ::IConsole>::Get();
+        if (console == nullptr)
+        {
+            return;
+        }
+        // The start file of the game may switch it on at any time, so look again in every frame
+        int displayInfo = 0;
+        if (console->GetCvarValue("r_displayInfo", displayInfo) == AZ::GetValueResult::Success && displayInfo != 0)
+        {
+            m_displayInfo = displayInfo;
+            console->PerformCommand("r_displayInfo 0");
+        }
+        bool hasConnectionStatus = false;
+        if (console->GetCvarValue("bg_viewportConnectionStatus", hasConnectionStatus) == AZ::GetValueResult::Success && hasConnectionStatus)
+        {
+            m_hasConnectionStatus = true;
+            console->PerformCommand("bg_viewportConnectionStatus false");
+        }
+    }
+
+    void LoadingScreen::RestoreStatusText()
+    {
+        auto* console = AZ::Interface<AZ::IConsole>::Get();
+        if (console && m_displayInfo != 0)
+        {
+            console->PerformCommand(AZStd::string::format("r_displayInfo %d", m_displayInfo).c_str());
+        }
+        if (console && m_hasConnectionStatus)
+        {
+            console->PerformCommand("bg_viewportConnectionStatus true");
+        }
+        m_displayInfo = 0;
+        m_hasConnectionStatus = false;
+    }
+
     void LoadingScreen::Show()
     {
         m_canvas.Create();
@@ -116,6 +155,7 @@ namespace MultiplayerSample
         m_picture = m_canvas.AddImage("Picture", 0.0f, 0.0f, 1.0f, 1.0f, AZ::Color(1.0f, 1.0f, 1.0f, 1.0f));
         m_hasPicture = HudCanvas::SetPicture(m_picture, LoadingPicturePath);
         m_text = m_canvas.AddText("Text", 0.0f, 0.0f, 1.0f, 1.0f, TextLoading, 40.0f);
+        m_frame = m_canvas.AddImage("Frame", 0.0f, 0.0f, 1.0f, 1.0f, AZ::Color(1.0f, 1.0f, 1.0f, 1.0f));
         m_track = m_canvas.AddImage("Track", 0.0f, 0.0f, 1.0f, 1.0f, AZ::Color(1.0f, 1.0f, 1.0f, 1.0f));
         m_fill = m_canvas.AddImage("Fill", 0.0f, 0.0f, 1.0f, 1.0f, AZ::Color(1.0f, 1.0f, 1.0f, 1.0f));
     }
@@ -128,15 +168,19 @@ namespace MultiplayerSample
         const float left = -m_size.GetX() * 0.5f;
         const float top = -LoadingPictureHeight * scale;
         HudCanvas::Place(m_picture, left, top, left + LoadingPictureWidth * scale, 0.0f);
-        const float barLeft = left + LoadingBarLeft * scale;
-        const float barWidth = (LoadingBarRight - LoadingBarLeft) * scale;
+        const float barLeft = left + (LoadingBarLeft + LoadingBarFrame) * scale;
+        const float barWidth = (LoadingBarRight - LoadingBarLeft - 2.0f * LoadingBarFrame) * scale;
+        const float barTop = top + (LoadingBarTop + LoadingBarFrame) * scale;
+        const float barBottom = top + (LoadingBarBottom - LoadingBarFrame) * scale;
+        HudCanvas::Place(m_frame, left + LoadingBarLeft * scale, top + LoadingBarTop * scale, left + LoadingBarRight * scale, top + LoadingBarBottom * scale);
         HudCanvas::Place(m_text, left, -m_size.GetY() * 0.5f - 60.0f, -left, -m_size.GetY() * 0.5f + 60.0f);
-        HudCanvas::Place(m_track, barLeft, top + LoadingBarTop * scale, barLeft + barWidth, top + LoadingBarBottom * scale);
-        HudCanvas::Place(m_fill, barLeft, top + LoadingBarTop * scale, barLeft + barWidth * m_shown, top + LoadingBarBottom * scale);
+        HudCanvas::Place(m_track, barLeft, barTop, barLeft + barWidth, barBottom);
+        HudCanvas::Place(m_fill, barLeft, barTop, barLeft + barWidth * m_shown, barBottom);
 
         HudCanvas::SetImageColor(m_back, MakeLoadingColor(0.02f, 0.03f, 0.07f, m_alpha));
         HudCanvas::SetImageColor(m_picture, MakeLoadingColor(1.0f, 1.0f, 1.0f, m_hasPicture ? m_alpha : 0.0f));
         HudCanvas::SetTextColor(m_text, MakeLoadingColor(1.0f, 1.0f, 1.0f, m_hasPicture ? 0.0f : m_alpha));
+        HudCanvas::SetImageColor(m_frame, MakeLoadingColor(0.45f, 0.47f, 0.53f, m_alpha));
         HudCanvas::SetImageColor(m_track, MakeLoadingColor(0.129f, 0.165f, 0.216f, m_alpha));
         HudCanvas::SetImageColor(m_fill, MakeLoadingColor(0.012f, 0.99f, 0.965f, m_alpha));
     }
@@ -156,6 +200,7 @@ namespace MultiplayerSample
             }
         }
 
+        HideStatusText();
         const float progress = GetProgress(deltaTime);
         // The bar never jumps and never goes back
         const float step = AZStd::min(deltaTime, 0.1f);
@@ -168,6 +213,7 @@ namespace MultiplayerSample
         {
             m_isLoading = false;
             m_canvas.Destroy();
+            RestoreStatusText();
             return;
         }
         Layout();
