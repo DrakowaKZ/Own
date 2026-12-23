@@ -419,11 +419,11 @@ def make_building_materials():
             ('straw_dark', [.48, .36, .19], 0.0, 0.95),
             ('birch', [.70, .68, .64], 0.0, 0.85), ('car_paint', [.22, .27, .32], 0.3, 0.5), ('car_red', [.33, .06, .05], 0.3, 0.5), ('glass', [.04, .06, .08], 0.0, 0.15),
             ('wall_green', [.30, .42, .33], 0.0, 0.9), ('wall_rose', [.56, .38, .33], 0.0, 0.9), ('paint', [.80, .80, .76], 0.0, 0.8), ('bus_green', [.10, .42, .20], 0.2, 0.5),
-            ('canvas', [.24, .28, .19], 0.0, 1.0), ('banner', [.05, .30, .48], 0.0, 0.9), ('sand', [.52, .45, .32], 0.0, 1.0), ('warning', [.85, .33, .05], 0.0, 0.6),
+            ('canvas', [.24, .28, .19], 0.0, 1.0), ('banner', [.30, .03, .05], 0.0, 0.9), ('crack_edge', [.05, .02, .09], 0.0, 1.0), ('sand', [.52, .45, .32], 0.0, 1.0), ('warning', [.85, .33, .05], 0.0, 0.6),
             ('play_yellow', [.75, .48, .06], 0.0, 0.6), ('play_blue', [.07, .25, .50], 0.0, 0.6),
             ('far_town', [.34, .40, .50], 0.0, 1.0), ('far_ground', [.62, .62, .58], 0.0, 1.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'metallic.factor': metal, 'roughness.factor': rough}, {})
-    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('rift_crystal', [.42, .10, 1.0], 3.5), ('lamp', [1.0, .72, .40], 5.0), ('fire', [1.0, .36, .06], 5.0)):
+    for name, color, power in (('neon', [.10, .85, 1.0], 2.5), ('crack', [.50, .14, 1.0], 4.2), ('lamp', [1.0, .72, .40], 5.0), ('fire', [1.0, .36, .06], 5.0)):
         write_material(name, {'baseColor.color': [*color, 1.0], 'emissive.enable': True, 'emissive.color': [*color, 1.0], 'emissive.intensity': power,
                               'roughness.factor': 0.4}, {})
 
@@ -509,8 +509,9 @@ class Shape:
         mid = [p * .3 + tip * .7 + (p - np.array([base[0], base[1], base[2] - 1])) * .45 for p in low]
         for k in range(sides):
             j = (k + 1) % sides
-            self.face(material, [low[k], low[j], mid[j], mid[k]])
-            self.face(material, [mid[k], mid[j], tip])
+            glow = material == 'rift_crystal'    # Its picture covers one facet from the ground to the tip
+            self.face(material, [low[k], low[j], mid[j], mid[k]], [(0, 1), (1, 1), (.86, .36), (.14, .36)] if glow else None)
+            self.face(material, [mid[k], mid[j], tip], [(.14, .36), (.86, .36), (.5, 0)] if glow else None)
 
     def save(self):
         for material, (vertices, index) in self.meshes.items():
@@ -1012,6 +1013,8 @@ def lamp_post():
     s.box('steel', (0, 0, 3), (.16, .16, 7))
     s.box('steel', (.9, 0, 6.5), (1.8, .1, .1), solid=False)
     s.box('lamp', (1.6, 0, 6.42), (.8, .22, .07), solid=False)
+    s.box('steel', (-.45, 0, 5.1), (.86, .06, .06), solid=False)
+    s.sign('ornament', np.array([-.5, 0, 4.0]), .84, 2.1)
     return s
 
 
@@ -1386,8 +1389,10 @@ def rift_crystals():
         s.crystal('rift_crystal' if k % 3 else 'stone', base, h * .14, h, h * .28, k)
         s.collide((base[0], base[1], h * .35), (h * .26, h * .26, h * .7 + 2))
     # The rift itself hangs over the arena
-    s.crystal('rift_crystal', (0, 0, 17), 1.2, 9, 0, 99, 4)
-    s.crystal('rift_crystal', (0, 0, 17), 1.2, -9, 0, 99, 4)
+    belt = [np.array([1.7 * cos(pi * k / 3), 1.7 * sin(pi * k / 3), 17]) for k in range(6)]
+    for k in range(6):
+        s.face('rift_crystal', [belt[k], belt[(k + 1) % 6], np.array([0, 0, 24])], [(0, 1), (1, 1), (.5, 0)])
+        s.face('rift_crystal', [belt[(k + 1) % 6], belt[k], np.array([0, 0, 7])], [(0, 1), (1, 1), (.5, 0)])
     return s
 
 
@@ -1437,6 +1442,457 @@ def far_town():
 
 
 # ---------------------------------------------------------------- The level
+
+# ---------------------------------------------------------------- Magic: the sky, the rift and what came out of it
+
+SUN = (-15, 0, 38)    # The angles of the sun's entity: a low sun in the south-east
+TO_SUN = np.array([sin(radians(SUN[2])) * cos(radians(SUN[0])), -cos(radians(SUN[2])) * cos(radians(SUN[0])), -sin(radians(SUN[0]))])
+SKY_LOW = -20.0       # The sky's picture goes from this many degrees below the horizon up to the zenith
+RIFT_HEIGHT, RIFT_SIZE, RIFT_TILT = 235, 560, 42.0
+
+
+def sample(tile, x, y):
+    """A tiled picture between its points; x and y in tiles"""
+    n = len(tile)
+    a, b = (x % 1) * n, (y % 1) * n
+    i, j = np.floor(a).astype(int) % n, np.floor(b).astype(int) % n
+    u, v = a - np.floor(a), b - np.floor(b)
+    i1, j1 = (i + 1) % n, (j + 1) % n
+    return (tile[j, i] * (1 - u) + tile[j, i1] * u) * (1 - v) + (tile[j1, i] * (1 - u) + tile[j1, i1] * u) * v
+
+
+def ramp(x, stops):
+    """stops: (place, color)"""
+    places, colors = [s[0] for s in stops], np.array([s[1] for s in stops], float)
+    return np.stack([np.interp(x, places, colors[:, k]) for k in range(3)], -1)
+
+
+def paint_sky(way):
+    """The color of the sky in a direction: dusk, violet clouds with lit edges, stars, a northern light"""
+    x, y, z = way[..., 0], way[..., 1], way[..., 2]
+    up = np.degrees(np.arcsin(np.clip(z, -1, 1)))
+    flat = np.maximum(np.hypot(x, y), 1e-6)
+    near = (x * TO_SUN[0] + y * TO_SUN[1]) / flat / hypot(*TO_SUN[:2]) * .5 + .5    # 1 on the side of the sun
+    warm = ramp(up, [(-8, (.80, .47, .46)), (0, (1.0, .66, .47)), (7, (.98, .56, .52)), (17, (.76, .40, .62)), (34, (.42, .27, .60)), (58, (.20, .16, .43)), (90, (.10, .09, .29))])
+    cold = ramp(up, [(-8, (.42, .37, .58)), (0, (.62, .50, .72)), (7, (.54, .42, .70)), (17, (.39, .31, .63)), (34, (.24, .21, .52)), (58, (.14, .13, .39)), (90, (.09, .08, .28))])
+    side = smooth(.25, 1.0, near)[..., None]
+    rgb = cold * (1 - side) + warm * side
+    # The glow around the sun
+    sun = np.clip(way @ TO_SUN, -1, 1)
+    rgb += np.exp((sun - 1) * 26)[..., None] * np.array([.42, .24, .04]) + np.exp((sun - 1) * 900)[..., None] * np.array([1.0, .9, .6])
+
+    # The northern light: curtains with soft folds
+    angle = np.arctan2(x, y)
+    fold = 5 * np.sin(angle * 3.1 + .6) + 3 * np.sin(angle * 7.3 + 2) + 1.4 * np.sin(angle * 17)
+    for low, height, power in ((19, 17, .36), (31, 21, .22)):
+        lift = up - low - fold
+        curtain = smooth(-1.5, 1.5, lift) * np.exp(-np.maximum(lift, 0) / height * 2.2) * (.72 + .28 * np.sin(angle * 61 + 4 * np.sin(angle * 9)))
+        curtain *= smooth(.62, .2, near) * power
+        rgb += curtain[..., None] * ramp(lift, [(0, (.15, 1.0, .72)), (9, (.20, .70, .85)), (20, (.55, .30, .95))])
+
+    # Clouds lie on a flat layer; their edges on the side of the sun are lit
+    t = dict(size=1024, extent=1024, tile=True)
+    if not CLOUDS:
+        CLOUDS.extend((fbm(300, 901, 6, **t), fbm(420, 911, 4, **t), fbm(420, 917, 4, **t)))
+    lumps, wx, wy = CLOUDS
+    px, py = x / (np.maximum(z, 0) + .13) * .16, y / (np.maximum(z, 0) + .13) * .16
+    bend = .06
+    qx, qy = px + bend * sample(wx, px * .7, py * .7), py + bend * sample(wy, px * .7, py * .7)
+    thick = lambda dx, dy: sample(lumps, qx + dx, qy + dy) + .45 * sample(lumps, (qx + dx) * 2.7 + .3, (qy + dy) * 2.7)
+    here = thick(0, 0)
+    lit = np.clip((here - thick(TO_SUN[0] * .022, TO_SUN[1] * .022)) * 1.5 + .38, 0, 1)
+    lit = .45 * lit + .55 * np.clip(np.round(lit * 4) / 4 + .12 * (lit * 4 - np.round(lit * 4)), 0, 1)    # Strokes of a brush
+    cover = smooth(.02, .30, here) * smooth(-1, 5, up) * (1 - .55 * smooth(45, 85, up))
+    shade = cold * .62 * (1 - side) + ramp(up, [(0, (.62, .32, .50)), (15, (.44, .22, .50)), (40, (.24, .15, .44)), (90, (.13, .10, .33))]) * side
+    light = ramp(near, [(0, (.56, .47, .84)), (.5, (.86, .50, .80)), (.8, (1.0, .60, .60)), (1, (1.0, .78, .52))])
+    light = light * (1 - .35 * smooth(20, 70, up)[..., None])
+    cloud = shade * (1 - lit[..., None]) + light * lit[..., None]
+    a = cover[..., None] * .93
+    return np.clip(rgb * (1 - a) + cloud * a, 0, 1), cover
+
+
+CLOUDS = []
+
+
+def make_sky():
+    w, h = 4096, 1536
+    turn = (np.arange(w) + .5) / w * 2 * pi
+    up = np.radians(90 - (np.arange(h) + .5) / h * (90 - SKY_LOW))
+    turn, up = np.meshgrid(turn, up)
+    way = np.stack([np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)], -1)
+    rgb, cover = paint_sky(way)
+    rng = np.random.default_rng(921)
+    stars = np.zeros((h, w))
+    z = rng.uniform(.25, 1, 2600)
+    for a, b, p in zip(rng.uniform(0, w, 2600), (90 - np.degrees(np.arcsin(z))) / (90 - SKY_LOW) * h, rng.uniform(0, 1, 2600) ** 5):
+        i, j, wide = int(a), int(min(b, h - 3)), max(1, round(1 / max(.12, cos(radians(90 - b / h * (90 - SKY_LOW))))))
+        stars[j:j + (2 if p > .4 else 1), max(0, i - wide // 2):i + wide // 2 + 1] = .25 + .75 * p
+    rgb += (stars * (1 - cover) * smooth(12, 40, np.degrees(up)))[..., None] * np.array([.85, .88, 1.0])
+    rgb += rng.uniform(-1, 1, (h, w, 1)) / 255    # Against bands in the smooth parts
+    Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / 'sky_dome_emissive.jpg', quality=91, subsampling=0)
+    write_material('sky_dome', {'baseColor.color': [0.0, 0.0, 0.0, 1.0], 'specularF0.factor': 0.0, 'roughness.factor': 1.0, 'emissive.enable': True,
+                                'emissive.color': [1.0, 1.0, 1.0, 1.0], 'emissive.intensity': 3.0, 'general.castShadows': False, 'general.enableShadows': False,
+                                'general.enableDirectionalLights': False, 'general.enablePunctualLights': False, 'general.enableAreaLights': False,
+                                'general.enableIBL': False}, {'emissive': 'sky_dome_emissive.jpg'})
+
+    # The light of this sky on everything. Its picture holds linear values, and snow lights from below
+    w, h = 512, 256
+    turn = (.5 - (np.arange(w) + .5) / w) * 2 * pi
+    up = np.radians(90 - (np.arange(h) + .5) / h * 180)
+    turn, up = np.meshgrid(turn, up)
+    rgb, _ = paint_sky(np.stack([np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)], -1))
+    rgb = rgb ** 2.2
+    below = smooth(0, -6, np.degrees(up))[..., None]
+    save_rgb('sky_iblglobalcm.png', rgb * (1 - below) + np.array([.21, .16, .27]) * below)
+
+
+def sky_dome():
+    s, sides, r = Shape('sky'), 64, 3300.0
+    ups = np.linspace(SKY_LOW, 90, 23)
+    point = lambda k, e: np.array([sin(2 * pi * k / sides) * cos(radians(e)), cos(2 * pi * k / sides) * cos(radians(e)), sin(radians(e))]) * r
+    v = lambda e: (90 - e) / (90 - SKY_LOW)
+    for e0, e1 in zip(ups, ups[1:]):
+        for k in range(sides):
+            points, uv = [point(k, e0), point(k + 1, e0), point(k + 1, e1), point(k, e1)], [(k / sides, v(e0)), ((k + 1) / sides, v(e0)), ((k + 1) / sides, v(e1)), (k / sides, v(e1))]
+            if e1 == 90:
+                points, uv = points[:3], [uv[0], uv[1], ((k + .5) / sides, 0)]
+            s.face('sky_dome', points, uv)
+    return s
+
+
+# Strokes in the manner of the old Turkic letters cut into the stones of the steppe: from x, y to x, y in a box of 4 x 10
+RUNES = (((0, 10, 4, 5), (4, 5, 0, 0)), ((1, 0, 1, 10), (1, 10, 4, 7)), ((4, 10, 0, 7), (0, 7, 4, 3), (4, 3, 0, 0)), ((0, 0, 2, 6), (4, 0, 2, 6), (2, 6, 2, 10)),
+         ((2, 0, 2, 5), (2, 5, 0, 10), (2, 5, 4, 10)), ((0, 0, 0, 10), (4, 0, 4, 10), (0, 8, 4, 4)), ((0, 0, 4, 10), (0, 10, 4, 0), (0, 10, 0, 6)),
+         ((1, 0, 1, 10), (3, 0, 3, 10), (0, 6, 4, 8), (0, 2, 4, 4)), ((2, 0, 2, 10), (2, 6, 0, 10), (2, 6, 4, 10)),
+         ((0, 0, 0, 5), (4, 0, 4, 5), (0, 5, 2, 10), (4, 5, 2, 10), (0, 5, 4, 5)))
+
+
+def make_rift():
+    """The wound in the sky: a torn opening with stars inside, a burning edge, lightning and a ring of runes"""
+    n = 1536
+    v, u = np.meshgrid(*[(np.arange(n) + .5) / n * 2 - 1] * 2, indexing='ij')
+    r, a = np.hypot(u, v), np.arctan2(v, u)
+    t = dict(size=1024, extent=1024, tile=True)
+    lumps = fbm(260, 931, 6, **t)
+    ring = lambda q, reach, seed: sample(lumps, .5 + reach * np.cos(a + q) + seed, .5 + reach * np.sin(a + q))
+    edge = .235 + .055 * ring(0, .22, .1) + .045 * np.abs(ring(0, .9, .4)) + .05 * np.cos(2 * (a - 1.15))
+    d = r - edge
+    swirl = sample(lumps, .5 + .5 * r * np.cos(a + 3.2 * r), .5 + .5 * r * np.sin(a + 3.2 * r))
+    wisps = sample(lumps, a / (2 * pi) * 2 + .55 * r, r * .55)
+    color = lambda *c: np.array(c, float)
+    inside = smooth(.012, -.012, d)
+    deep = np.clip(.5 + .9 * swirl, 0, 1) * smooth(.02, .24, r)
+    light = inside[..., None] * (color(.05, .02, .14) + deep[..., None] * color(.30, .12, .78) + (np.clip(swirl - .25, 0, 1) * 1.1)[..., None] * color(.15, .65, 1.0))
+    solid = inside * .97
+    hot = np.exp(-np.abs(d) / .010)
+    warm = np.exp(-np.maximum(d, 0) / .05) * smooth(-.05, 0, d)
+    far = np.exp(-np.maximum(d, 0) / .20) * smooth(-.02, .02, d) * np.clip(.62 + .75 * wisps, 0, 1.3)
+    light = light + hot[..., None] * color(.75, .90, 1.0) + warm[..., None] * color(.36, .32, 1.0) + far[..., None] * color(.52, .14, .92)
+
+    # Lightning runs from the edge
+    rng, sheet = np.random.default_rng(937), Image.new('L', (n, n))
+    draw = ImageDraw.Draw(sheet)
+
+    def bolt(x, y, way, length, width):
+        points = [(x, y)]
+        while length > 0 and width > .8:
+            step = rng.uniform(14, 34)
+            way += rng.normal(0, .42)
+            x, y = x + step * cos(way), y + step * sin(way)
+            points.append((x, y))
+            length -= step
+            if rng.uniform() < .16:
+                bolt(x, y, way + rng.choice((-1, 1)) * rng.uniform(.5, 1.0), length * .55, width * .6)
+        for k, (p, q) in enumerate(zip(points, points[1:])):
+            draw.line((*p, *q), 255, max(1, round(width * (1 - k / len(points)))))
+
+    for k in range(15):
+        way = 2 * pi * (k + rng.uniform(-.35, .35)) / 15
+        at_edge = float(edge[int(n / 2 + .2 * n / 2 * sin(way)), int(n / 2 + .2 * n / 2 * cos(way))]) * n / 2
+        bolt(n / 2 + at_edge * cos(way), n / 2 + at_edge * sin(way), way, rng.uniform(150, 420), rng.uniform(4, 8))
+    # Two circles with runes between them
+    runes = Image.new('L', (n, n))
+    pen = ImageDraw.Draw(runes)
+    for q, wide in ((.62, 4), (.735, 4), (.752, 2)):
+        pen.ellipse([n / 2 * (1 - q), n / 2 * (1 - q), n / 2 * (1 + q), n / 2 * (1 + q)], outline=255, width=wide)
+    for k in range(40):
+        b = 2 * pi * k / 40
+        for x0, y0, x1, y1 in RUNES[int(rng.integers(len(RUNES)))]:
+            ends = [(n / 2 * (1 + (.64 + .0076 * y) * cos(b + (x - 2) * .0125)), n / 2 * (1 + (.64 + .0076 * y) * sin(b + (x - 2) * .0125))) for x, y in ((x0, y0), (x1, y1))]
+            pen.line([*ends[0], *ends[1]], 255, 6)
+    worn = np.clip(.75 + .8 * sample(lumps, u * .8, v * .8), .12, 1)    # Parts of the ring have faded
+    for picture, core, glow, wear in ((sheet, color(.85, .92, 1.0), color(.45, .28, 1.0), 1), (runes, color(.55, .95, 1.0), color(.10, .55, 1.0), worn)):
+        thin = np.asarray(picture, float) / 255 * wear
+        soft = np.asarray(picture.filter(ImageFilter.GaussianBlur(9)), float) / 255 * wear
+        light = light + thin[..., None] * core + (soft * 1.5)[..., None] * glow
+    light *= smooth(1.0, .80, r)[..., None]
+    alpha = np.clip(np.maximum(solid, light.max(-1)), 0, 1)
+    # The picture gets divided by its own opacity, so that the soft parts stay bright
+    save_rgb('rift_sky_emissive.png', light / np.maximum(np.maximum(alpha, light.max(-1)), .02)[..., None])
+    save_rgb('rift_sky_opacity.png', alpha)
+    write_material('rift_sky', {'baseColor.color': [0.0, 0.0, 0.0, 1.0], 'specularF0.factor': 0.0, 'roughness.factor': 1.0, 'emissive.enable': True,
+                                'emissive.color': [1.0, 1.0, 1.0, 1.0], 'emissive.intensity': 4.6, 'emissive.affectedByAlpha': 1.0, 'opacity.mode': 'Blended',
+                                'opacity.alphaSource': 'Split', 'opacity.factor': 1.0, 'general.doubleSided': True, 'general.castShadows': False,
+                                'general.enableIBL': False, 'general.enableDirectionalLights': False}, {'emissive': 'rift_sky_emissive.png', 'opacity': 'rift_sky_opacity.png'})
+
+
+def make_crystal():
+    """One facet: dark at the ground, light inside, bright ribs"""
+    v, u = np.meshgrid(*[(np.arange(256) + .5) / 256] * 2, indexing='ij')
+    rib = np.abs(u - .5) - (.5 * np.clip(v / .36, 0, 1) * .72 + np.clip((v - .36) / .64, 0, 1) * .14)    # 0 on the edges of the facet
+    veins = np.exp(-np.abs(noise(70, 971, size=256, extent=256) + .5 * noise(30, 973, size=256, extent=256)) / .07)
+    glow = (1 - .80 * smooth(.05, 1, v))[..., None]
+    rgb = ramp(v, [(0, (.86, .62, 1.0)), (.3, (.60, .28, 1.0)), (.7, (.34, .10, .84)), (1, (.14, .04, .42))]) * (.55 + .45 * glow)
+    rgb = rgb * (.80 + .28 * noise(90, 977, size=256, extent=256))[..., None] + (veins * .30)[..., None] * np.array([.7, .6, 1.0]) * glow
+    rgb += (np.exp(-np.abs(rib) / .018) * .5)[..., None] * np.array([.75, .75, 1.0]) * (.35 + .65 * glow)
+    save_rgb('rift_crystal_emissive.png', rgb)
+    write_material('rift_crystal', {'baseColor.color': [.22, .06, .42, 1.0], 'roughness.factor': 0.18, 'emissive.enable': True, 'emissive.color': [1.0, 1.0, 1.0, 1.0],
+                                    'emissive.intensity': 3.4}, {'emissive': 'rift_crystal_emissive.png'})
+
+
+def make_banner():
+    """Dark red cloth with ram's horns in gold thread, 1 x 2.5"""
+    w, h = 256, 640
+    sheet = Image.new('RGB', (w, h), (104, 14, 24))
+    draw = ImageDraw.Draw(sheet)
+    gold = (226, 168, 62)
+    for box in ((10, 10, w - 11, h - 11), (20, 20, w - 21, h - 21)):
+        draw.rectangle(box, outline=gold, width=4)
+
+    def horns(x, y, size, turn=1):
+        for side in (-1, 1):
+            u = np.linspace(0, 1, 60)
+            a, d = pi + 6.0 * u, .95 * size * (1 - .62 * u)
+            draw.line([(x, y + turn * size * 1.6)] + [(x + side * (size * .95 + r * cos(b)), y + turn * r * sin(b)) for b, r in zip(a, d)], gold, max(3, int(size * .24)), 'curve')
+
+    horns(128, 130, 46)
+    horns(128, 330, 46, -1)
+    draw.polygon([(128, 196), (150, 230), (128, 264), (106, 230)], gold)
+    draw.ellipse((84, 420, 172, 508), outline=gold, width=8)
+    for k in range(8):
+        b = 2 * pi * k / 8
+        draw.line((128 + 20 * cos(b), 464 + 20 * sin(b), 128 + 66 * cos(b), 464 + 66 * sin(b)), gold, 6)
+    for x in range(36, w - 20, 37):
+        horns(x, 566, 11)
+    weave = 1 + .05 * noise(2.2, 941, size=640, extent=640)[:, :w] + .10 * noise(90, 943, size=640, extent=640)[:, :w]
+    save_rgb('ornament_basecolor.png', np.asarray(sheet, float) / 255 * weave[..., None])
+    write_material('ornament', {'roughness.factor': 0.85, 'general.doubleSided': True}, {'baseColor': 'ornament_basecolor.png'})
+
+
+def rock(s, center, size, seed, material='stone', deep=1.6):
+    """A piece of ground that hangs in the air: flat above, a point below"""
+    rng = np.random.default_rng(seed)
+    n, center = 9, np.asarray(center, float)
+    rings = [[center + size * np.array([w * cos(2 * pi * j / n) * rng.uniform(.68, 1.2), w * sin(2 * pi * j / n) * rng.uniform(.68, 1.2), z + rng.uniform(-.10, .06)])
+              for j in range(n)] for z, w in ((-.74 * deep, .36), (-.34 * deep, .84), (-.02, 1.0), (.16, .84))]
+    tip, top = center + size * np.array([rng.uniform(-.1, .1), rng.uniform(-.1, .1), -deep]), center + size * np.array([0, 0, .22])
+    for j in range(n):
+        i = (j + 1) % n
+        s.face(material, [tip, rings[0][i], rings[0][j]])
+        for low, high in zip(rings, rings[1:]):
+            s.face(material, [low[j], low[i], high[i]])
+            s.face(material, [low[j], high[i], high[j]])
+        s.face('roof_snow', [rings[3][j], rings[3][i], top])
+
+
+def rift_sky():
+    """Everything above the arena of the rift: the picture of the wound and the islands around it"""
+    s, rng = Shape('rift_sky'), np.random.default_rng(951)
+    # The picture looks to the north and down, so that it can be seen from the town, from the steppe and from the arena
+    side, up = np.array([-1.0, 0, 0]), np.array([0, sin(radians(RIFT_TILT)), cos(radians(RIFT_TILT))])
+    c, h = np.array([0, 0, RIFT_HEIGHT]), RIFT_SIZE / 2
+    s.face('rift_sky', [c - side * h - up * h, c + side * h - up * h, c + side * h + up * h, c - side * h + up * h], [(0, 1), (1, 1), (1, 0), (0, 0)])
+    front = np.cross(side, up)
+    for k in range(34):
+        a, d = 2 * pi * (k + rng.uniform(-.4, .4)) / 34, h * rng.uniform(.36, .95)
+        p = c + d * (cos(a) * side + sin(a) * up) + front * rng.uniform(12, 60)
+        size = rng.uniform(3, 9) * (1.7 if k % 7 == 0 else 1)
+        rock(s, p, size, 960 + k)
+        if k % 3 == 0:
+            s.crystal('rift_crystal', (p[0], p[1], p[2] + size * .1), size * .16, size * 1.1, size * .2, k)
+    return s
+
+
+def rift_growth(k):
+    """Crystals that broke through the ground, with cracks that glow around them"""
+    s, rng = Shape(f'rift_growth_{k}'), np.random.default_rng(980 + k)
+    count, tall = ((5, 1.5), (8, 2.6), (12, 4.4))[k]
+    for j in range(count):
+        a, d = rng.uniform(0, 2 * pi), tall * .42 * rng.uniform() ** .7 if j else 0
+        height = tall * (1 if j == 0 else rng.uniform(.3, .75))
+        s.crystal('rift_crystal', (d * cos(a), d * sin(a), .25), height * .12, height, height * rng.uniform(.15, .55), 990 + 20 * k + j)
+    for j in range(count + 2):
+        a, d = 2 * pi * (j + rng.uniform(-.3, .3)) / (count + 2), tall * rng.uniform(.35, .6)
+        s.crystal('stone', (d * cos(a), d * sin(a), .3), tall * rng.uniform(.10, .2), tall * rng.uniform(.18, .4), .2, 1090 + 20 * k + j, 5)
+    s.collide((0, 0, tall * .3), (tall * .6, tall * .6, tall * .9))
+    return s
+
+
+def ground_cracks(name, spots):
+    """Glowing cracks that lie on the ground, in the coordinates of the world. spots: x, y, size"""
+    s, rng = Shape(name), np.random.default_rng(len(spots))
+
+    def crack(x, y, way, length, width):
+        points, total = [np.array([x, y])], length
+        while length > 0:
+            step = rng.uniform(.5, 1.1)
+            way += rng.normal(0, .5)
+            points.append(points[-1] + step * np.array([cos(way), sin(way)]))
+            length -= step
+            if rng.uniform() < .22 and width > .07 and length > 1:
+                crack(*points[-1], way + rng.choice((-1, 1)) * rng.uniform(.5, 1.1), length * .6, width * .6)
+        for material, wide, up in (('crack_edge', 2.6, .075), ('crack', 1, .085)):
+            line = []
+            for j, p in enumerate(points):
+                ahead = points[min(j + 1, len(points) - 1)] - points[max(j - 1, 0)]
+                across = np.array([-ahead[1], ahead[0]]) / max(1e-6, hypot(*ahead)) * width * wide * (1 - j / (len(points) - 1)) * (.7 + .5 * rng.uniform())
+                z = max(surface(*p), surface(*(p + across)), surface(*(p - across))) + up
+                line.append((np.array([*(p + across), z]), np.array([*(p - across), z])))
+            for (a, b), (c, d) in zip(line, line[1:]):
+                for face in ([b, d, c], [b, c, a]):
+                    if np.linalg.norm(np.cross(face[1] - face[0], face[2] - face[0])) > 1e-7:
+                        s.face(material, face, light=(0, 0, 1))
+
+    for x, y, size in spots:
+        first = rng.uniform(0, 2 * pi)
+        for j in range(5):
+            crack(x, y, first + 2 * pi * j / 5 + rng.uniform(-.4, .4), size * rng.uniform(.6, 1), .05 + .012 * size)
+    return s
+
+
+def rune_stone(k):
+    """An old standing stone whose signs woke up when the sky broke"""
+    s, rng = Shape(f'rune_stone_{k}'), np.random.default_rng(1200 + k)
+    tall, wide, deep = ((2.6, 1.0, .5), (3.4, 1.2, .6), (2.0, 1.1, .5))[k]
+    low = [np.array([x * wide / 2, y * deep / 2, -.6]) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    high = [np.array([p[0] * .78, p[1] * .7, tall * rng.uniform(.88, 1.0)]) for p in low]
+    for j in range(4):
+        i = (j + 1) % 4
+        s.face('stone', [low[j], low[i], high[i]])
+        s.face('stone', [low[j], high[i], high[j]])
+    s.face('stone', [high[0], high[1], high[2]])
+    s.face('stone', [high[0], high[2], high[3]])
+    for row in range(int(tall / .62) - 1):
+        z, sign = .55 + row * .58, RUNES[(3 * k + row * 7) % len(RUNES)]
+        for face in (-1, 1):
+            y = face * (deep / 2 * (1 - .3 * (z + .3) / tall) + .015)
+            for x0, y0, x1, y1 in sign:
+                a, b = np.array([(x0 - 2) * .07 * -face, y, z + y0 * .04]), np.array([(x1 - 2) * .07 * -face, y, z + y1 * .04])
+                across = np.cross(b - a, [0, -face, 0])
+                across *= .026 / np.linalg.norm(across)
+                points = [a - across, b - across, b + across, a + across]
+                if np.cross(points[1] - points[0], points[2] - points[0])[1] * face < 0:
+                    points.reverse()
+                s.face('neon', points)
+    s.collide((0, 0, tall * .45), (wide, deep, tall + .4))
+    return s
+
+
+def floating_rocks(k):
+    """Pieces of the ground that forgot how to fall"""
+    s, rng = Shape(f'floating_rocks_{k}'), np.random.default_rng(1300 + k)
+    for j in range((5, 8)[k]):
+        a, d, size = 2 * pi * (j + rng.uniform(-.3, .3)) / (5, 8)[k], (4, 9)[k] * rng.uniform(.3, 1), (1.0, 2.0)[k] * rng.uniform(.45, 1.2)
+        p = (d * cos(a), d * sin(a), rng.uniform(0, (5, 11)[k]))
+        rock(s, p, size, 1310 + 20 * k + j)
+        if j % 2 == 0:
+            s.crystal('rift_crystal', (p[0], p[1], p[2] + .1 * size), size * .15, size * .9, size * .2, 1350 + j)
+    return s
+
+
+def flag():
+    """A tall banner on a pole; the cloth looks both ways"""
+    s = Shape('flag')
+    s.box('wood', (0, 0, 2.6), (.12, .12, 6.4))
+    s.box('wood', (.62, 0, 5.55), (1.36, .07, .07), solid=False)
+    s.box('gold', (0, 0, 5.95), (.2, .2, .34), 45, solid=False)
+    s.sign('ornament', np.array([.72, 0, 4.05]), 1.14, 2.85)
+    return s
+
+
+def light(level, name, position, color, candela, reach):
+    level.add(name, [('AZ::Render::EditorAreaLightComponent', {'Controller': {'Configuration': {
+        'LightType': 6, 'Color': color, 'IntensityMode': 1, 'Intensity': float(candela), 'AttenuationRadiusMode': 0, 'AttenuationRadius': float(reach)}}})], position)
+
+
+VIOLET, WARM, CYAN = [.52, .22, 1.0], [1.0, .62, .28], [.20, .80, 1.0]
+
+
+def furnish_with_magic(level, on_ground):
+    level.add('Mood', [
+        ('AZ::Render::EditorPostFxLayerComponent', {}),
+        ('AZ::Render::EditorDeferredFogComponent', {'Controller': {'Configuration': {
+            'Enabled': True, 'FogColor': [.40, .24, .47], 'FogStartDistance': 25.0, 'FogEndDistance': 800.0, 'FogDensityClamp': .34, 'FogMode': 0,
+            'UseNoiseTextureShaderOption': False, 'EnableFogLayerShaderOption': False}}}),
+        ('AZ::Render::EditorHDRColorGradingComponent', {'Controller': {'Configuration': {
+            'Enabled': True, 'ColorGradingContrast': 8.0, 'ColorGradingPreSaturation': 14.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
+            'SplitToneWeight': .30, 'SplitToneShadowsColor': [.44, .40, .60], 'SplitToneHighlightsColor': [.58, .51, .43]}}})])
+    place(level, sky_dome(), (0, 0, 0))
+    place(level, rift_sky(), on_ground(*RIFT))
+    for k, (x, y, up) in enumerate(((0, 0, 14), (32, 20, 6), (-34, 14, 6), (8, -36, 6))):
+        light(level, f'Rift light {k + 1}', on_ground(RIFT[0] + x, RIFT[1] + y, up), VIOLET, 900 if k == 0 else 260, 60 if k == 0 else 34)
+
+    ways = [line[::2] for line in (STREET, STORY, STEPPE_ROAD, POST_PATH, *LANES)]
+    from_way = lambda p: min(np.hypot(line[:, 0] - p[0], line[:, 1] - p[1]).min() for line in ways)
+    p = lambda x, y: at(x, y)
+    growths, spots = [rift_growth(k) for k in range(3)], []
+
+    def clear(q, margin):
+        """Next to the ways, never on them"""
+        while from_way(q) < margin:
+            q = max((q + .5 * np.array([cos(a), sin(a)]) for a in np.linspace(0, 2 * pi, 24, endpoint=False)), key=from_way)
+        return q
+
+    for k, (x, y, size) in enumerate(GROWTHS):
+        q = clear(p(x, y), (3.6, 4.4, 5.6)[size])
+        spots.append((*q, (3.4, 5.5, 9)[size]))
+        place(level, growths[size], on_ground(*q), 77 * k, f'growth_{k + 1}')
+        light(level, f'Growth light {k + 1}', on_ground(*q, (1.8, 2.6, 4)[size]), VIOLET, (26, 60, 130)[size], (9, 13, 19)[size])
+    place(level, ground_cracks('cracks', spots), (0, 0, 0))
+    ring = [(RIFT[0] + r * cos(a), RIFT[1] + r * sin(a), 13) for r, a in ((9, .5), (24, 2.2), (27, 3.9), (22, 5.6), (41, 1.3), (42, 4.8))]
+    place(level, ground_cracks('cracks_rift', ring), (0, 0, 0))
+
+    stones, steps = [rune_stone(k) for k in range(3)], np.cumsum(np.r_[0, np.hypot(*np.diff(STORY, axis=0).T)])
+    first = steps[int(np.argmin(np.hypot(*(STORY - OUTPOST).T)))] + 60
+    count = 0
+    for d in np.arange(first, steps[-1] - 70, 46):
+        n = int(np.searchsorted(steps, d))
+        way = STORY[n + 1] - STORY[n]
+        way /= hypot(*way)
+        side = 1 if count % 2 else -1
+        q = STORY[n] + side * 5.4 * np.array([-way[1], way[0]])
+        if any(hypot(*(q - c)) < r for c, r in ((BRIDGE, 45), (YURTS, 26), (CIRCLE, 24), (RIFT, 50))) or from_way(q) < 4.6:
+            continue
+        count += 1
+        place(level, stones[count % 3], on_ground(*q), degrees(atan2(way[1], way[0])) + 90 - 25 * side, f'rune_stone_place_{count}')
+        light(level, f'Rune light {count}', on_ground(*(q - side * 1.0 * np.array([-way[1], way[0]])), 1.5), CYAN, 9, 7)
+
+    for k in range(8):
+        q = CIRCLE + 11.5 * np.array([cos(pi * k / 4 + .3), sin(pi * k / 4 + .3)])
+        if from_way(q) > 2.8:
+            place(level, stones[k % 3], on_ground(*q), 45 * k + degrees(.3) + 90, f'rune_stone_circle_{k + 1}')
+
+    rocks = [floating_rocks(k) for k in range(2)]
+    for k, (x, y, size, up) in enumerate(((650, 452, 1, 17), (560, 492, 1, 19), (300, 440, 1, 26), (436, 300, 0, 12), (240, 300, 0, 17), (905, 950, 1, 13), (820, 830, 1, 10),
+                                          (740, 610, 0, 9), (690, 1010, 1, 11), (520, 1060, 1, 15), (610, 960, 1, 14), (760, 985, 0, 6), (505, 395, 0, 24))):
+        place(level, rocks[size], on_ground(*p(x, y), up), 50 * k, f'floating_{k + 1}')
+
+    cloth = flag()
+    for k, (dx, dy) in enumerate(((-7.5, 34), (7.5, 34), (-7.5, 42), (7.5, 42))):
+        place(level, cloth, on_ground(OUTPOST[0] + dx, OUTPOST[1] + dy), 0, f'flag_outpost_{k + 1}')
+    for k in range(5):
+        a = radians(72 * k + 56)
+        place(level, cloth, on_ground(YURTS[0] + 21 * cos(a), YURTS[1] + 21 * sin(a)), degrees(a) + 90, f'flag_yurt_{k + 1}')
+        light(level, f'Yurt light {k + 1}', on_ground(YURTS[0] + 12.5 * cos(a - .63), YURTS[1] + 12.5 * sin(a - .63), 2.2), WARM, 18, 10)
+    light(level, 'Fire light', on_ground(OUTPOST[0] - 8, OUTPOST[1] - 6, 2.0), [1.0, .45, .14], 45, 16)
+    light(level, 'Circle light', on_ground(*CIRCLE, 3.2), CYAN, 70, 24)
+
+
+# x, y on the map and the size
+GROWTHS = [(262, 366, 0), (330, 361, 0), (346, 386, 1), (412, 362, 0), (447, 394, 1), (478, 424, 0), (505, 398, 1), (541, 462, 1), (536, 500, 0), (640, 452, 2), (590, 540, 0),
+           (150, 300, 1), (300, 315, 1), (440, 290, 0), (640, 625, 1), (735, 672, 0), (795, 690, 1), (892, 742, 0), (915, 800, 1), (900, 860, 0), (935, 905, 1), (880, 985, 1),
+           (820, 1012, 2), (770, 1004, 1), (735, 1030, 2), (690, 1008, 1), (500, 760, 1), (420, 830, 0), (350, 905, 1)]
+
 
 TRANSFORM = '{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent'
 
@@ -1563,16 +2019,12 @@ def make_level():
         ('EditorTerrainPhysicsColliderComponent', {}),
         ('EditorHeightfieldColliderComponent', {})]) == ground_id
 
-    # Light: a low winter sun in the south-east
+    # Light: a low sun of the dusk in the south-east and the violet sky, which is painted on a dome
     sky = level.add('Sky', [('AZ::Render::EditorImageBasedLightComponent', SKY_LIGHT)], (0, 0, -50))
-    sun = f'Entity_[{number("entity", "Sun") >> 16}]'
     level.add('Sun', [
         ('AZ::Render::EditorDirectionalLightComponent', {'Controller': {'Configuration': {
-            'Color': [1.0, .93, .82], 'Intensity': 1.6, 'CameraEntityId': '', 'ShadowFarClipDistance': 200.0, 'ShadowmapSize': 'Size2048', 'SplitRatio': .95,
-            'ShadowFilterMethod': 1}}}),
-        ('AZ::Render::EditorSkyAtmosphereComponent', {'Controller': {'Configuration': {
-            'OriginMode': 1, 'SunColor': [1.0, .95, .86], 'SunLuminanceFactor': 1.5, 'SunLimbColor': [1.0, .6, .3], 'SunOrientation': sun,
-            'SunRadiusFactor': 4.0, 'SunFalloffFactor': 18.0}}})], (0, 0, 0), (-27, 0, 38), parent=sky)
+            'Color': [1.0, .66, .44], 'Intensity': 2.1, 'CameraEntityId': '', 'ShadowFarClipDistance': 200.0, 'ShadowmapSize': 'Size2048', 'SplitRatio': .95,
+            'ShadowFilterMethod': 1}}})], (0, 0, 0), SUN, parent=sky)
 
     # The player starts by the bus stop, on its solid floor, and looks at the town
     floor = height_at(*STOP) + .25
@@ -1602,6 +2054,7 @@ def make_level():
     furnish_the_town(level, on_ground)
     furnish_the_yards(level, on_ground, houses)
     furnish_the_land(level, on_ground)
+    furnish_with_magic(level, on_ground)
 
     top = 4.6 + 9
     place(level, viaduct('viaduct_west', 522, (1,)), (*at(88, 440), top))
@@ -1641,6 +2094,7 @@ def make_level():
         side = 1 if k % 2 else -1
         p = STREET[n] + side * 7.7 * np.array([-way[1], way[0]])
         place(level, post, on_ground(*p), degrees(atan2(way[1], way[0])) - 90 * side, f'lamp_{k + 1}')
+        light(level, f'Lamp light {k + 1}', on_ground(*(p - side * 1.6 * np.array([-way[1], way[0]])), 6.1), WARM, 55, 15)
 
     # Nobody walks off the edge of the world
     for name, x, y, w, h in (('east', 509, 0, 2, 1024), ('west', -509, 0, 2, 1024), ('north', 0, 509, 1024, 2), ('south', 0, -509, 1024, 2)):
@@ -1664,14 +2118,9 @@ def make_level():
             'assetId': {'guid': '{13BAFCBF-6669-5E4E-B3B0-8610349B2C01}', 'subId': 738868766}, 'assetHint': 'prefabs/player.network.spawnable'}}, 'SpawnPoints': spawn})])
 
 
-def sky_image(guid, sub_id, name):
-    return {'assetId': {'guid': guid, 'subId': sub_id}, 'assetHint': f'cubemapcaptures/{name}.dds.streamingimage'}
-
-
-# The same sky light as in the sample's SkyDay.prefab
-SKY_IMAGES = {'diffuseImageAsset': sky_image('{45BD8F02-294E-556E-B908-904CF311674C}', 3000, 'sky__174d5ace-48f1-43b4-aa31-2df505406223__ibldiffusecm'),
-              'specularImageAsset': sky_image('{3555993A-D588-59A6-8EEF-C068FE74EC30}', 2000, 'sky__fa829e8c-be90-45e1-a213-f6968fcdd599__iblspecularcm256')}
-SKY_LIGHT = {'Controller': {'Configuration': SKY_IMAGES}, **SKY_IMAGES}
+SKY_IMAGES = {f'{kind}ImageAsset': asset(f'{ZONE}/sky_iblglobalcm.png', sub_id, f'{ZONE}/sky_ibl{kind}.png.streamingimage')
+              for kind, sub_id in (('specular', 2000), ('diffuse', 3000))}
+SKY_LIGHT = {'Controller': {'Configuration': {**SKY_IMAGES, 'exposure': .6}}, **SKY_IMAGES, 'exposure': .6}
 
 
 def check_way():
@@ -1700,6 +2149,10 @@ if __name__ == '__main__':
     make_mosaic()
     make_building_materials()
     make_far_facade()
+    make_sky()
+    make_rift()
+    make_banner()
+    make_crystal()
     write_material('road_top', {'roughness.factor': 0.85, 'uv.tileU': 1 / 6, 'uv.tileV': 1 / 6}, {'baseColor': 'road_basecolor.png', 'normal': 'road_normal.png'})
     make_level()
     unique = sorted({json.dumps(r) for r in REFERENCES})

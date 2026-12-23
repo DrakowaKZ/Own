@@ -1,0 +1,32 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "baseColor.color": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+        ],
+        "specularF0.factor": 0.0,
+        "roughness.factor": 1.0,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 4.6,
+        "emissive.affectedByAlpha": 1.0,
+        "opacity.mode": "Blended",
+        "opacity.alphaSource": "Split",
+        "opacity.factor": 1.0,
+        "general.doubleSided": true,
+        "general.castShadows": false,
+        "general.enableIBL": false,
+        "general.enableDirectionalLights": false,
+        "emissive.textureMap": "./rift_sky_emissive.png",
+        "opacity.textureMap": "./rift_sky_opacity.png"
+    }
+}
