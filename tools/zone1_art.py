@@ -1,10 +1,10 @@
-"""The rich look of the first zone: trees with glowing leaves, feather grass, flying islands and the place around the bus stop.
+"""The rich look of the first zone: firs and frosted trees, feather grass, flying islands and the place around the bus stop.
 make_zone1.py calls it and lends its own tools (z). The scanned models and surfaces come from scans/bake.py."""
 import json, struct
 from math import atan2, cos, degrees, exp, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 z = None    # The module make_zone1, set by it
 CATALOG = json.loads((Path(__file__).parent / 'scans/catalog.json').read_text())
@@ -55,8 +55,36 @@ def make_feather_grass():
     cut_out('feather_grass', sheet.resize((1024, 1024), Image.LANCZOS), (.74, .57, .30), **{'emissive.enable': True, 'emissive.color': [1.0, .85, .6, 1.0], 'emissive.intensity': .1})
 
 
+def make_stop_sign():
+    """The sign of the stop and under it the table of the buses that no longer come"""
+    size = lambda n: ImageFont.truetype(next(f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf') if Path(f).exists()), n)
+    sheet = Image.new('RGB', (512, 1024), (18, 62, 130))
+    d, white = ImageDraw.Draw(sheet), (240, 244, 250)
+    d.rounded_rectangle((14, 14, 497, 497), 36, outline=white, width=10)
+    d.rounded_rectangle((126, 70, 386, 330), 34, fill=white)
+    d.rounded_rectangle((150, 118, 362, 226), 12, fill=(18, 62, 130))
+    d.rounded_rectangle((190, 84, 322, 106), 8, fill=(18, 62, 130))
+    for x in (178, 334):
+        d.ellipse((x - 18, 256, x + 18, 292), fill=(18, 62, 130))
+    for x in (150, 322):
+        d.rounded_rectangle((x, 326, x + 40, 356), 8, fill=white)
+    d.text((256, 420), 'АЯЛДАМА', white, size(74), 'mm')
+    d.rectangle((0, 512, 512, 1024), fill=(226, 228, 226))
+    d.rectangle((0, 512, 512, 600), fill=(18, 62, 130))
+    d.text((256, 557), 'АСТАНА', white, size(58), 'mm')
+    for k, (bus, times) in enumerate((('10', '07:10  08:40'), ('12', '07:25  09:05'), ('32', '08:00  18:30'), ('46', '— — —'), ('70', '— — —'))):
+        y = 648 + 76 * k
+        d.rounded_rectangle((24, y - 28, 116, y + 28), 10, fill=(170, 40, 34) if k > 2 else (24, 110, 70))
+        d.text((70, y), bus, white, size(40), 'mm')
+        d.text((144, y), times, (40, 44, 52), size(40), 'lm')
+    sheet.save(z.OUT / 'stop_sign_basecolor.png', optimize=True)
+    z.write_material('stop_sign', {'roughness.factor': .35, 'emissive.enable': True, 'emissive.intensity': -1.2, 'emissive.color': [1.0, 1.0, 1.0, 1.0]},
+                     {'baseColor': 'stop_sign_basecolor.png', 'emissive': 'stop_sign_basecolor.png'})
+
+
 def make_pictures():
     make_feather_grass()
+    make_stop_sign()
     for name, color, power in (('snowflake', [.95, .97, 1.0], .4),):
         z.write_material(name, {'baseColor.color': [*color, 1.0], 'roughness.factor': .8, 'emissive.enable': True, 'emissive.color': [*color, 1.0], 'emissive.intensity': power,
                                 'general.doubleSided': True, 'general.castShadows': False}, {})
@@ -344,8 +372,9 @@ def bus_stop():
     # The sign of the stop on a brass post
     tube(s, 'brass', [np.array([5.3, -.6, .1]), np.array([5.3, -.6, 3.3])], [.06, .045], 8)
     s.box('steel', (5.3, -.6, 3.35), (.10, .82, .82), solid=False)
-    s.box('neon', (5.3, -.6, 3.35), (.14, .62, .06), solid=False)
-    s.box('neon', (5.3, -.6, 3.52), (.14, .62, .06), solid=False)
+    for a in (-90, 90):
+        s.sign('stop_sign', (5.3 + .056 * a / 90, -.6, 3.35), .78, .78, a, (0, 0, 1, .5))
+        s.sign('stop_sign', (5.3 + .030 * a / 90, -.6, 2.45), .50, .75, a, (0, .5, 1, 1))
     s.box('steel', (5.3, -.6, 2.45), (.05, .55, .8), solid=False)
     s.collide((5.3, -.6, 1.7), (.2, .2, 3.4))
     return s
@@ -380,11 +409,12 @@ def flying_island(k):
 def snowfall():
     """A cloud of snowflakes; the game moves copies of it (AmbienceComponents.cpp)"""
     s, rng = z.Shape('snowflakes'), np.random.default_rng(81)
-    for _ in range(420):
+    for _ in range(420):    # Little stars
         p, a, b = rng.uniform(-6, 6, 3), unit(rng.normal(0, 1, 3)), unit(rng.normal(0, 1, 3))
         b = unit(b - a * (a @ b))
-        r = rng.uniform(.006, .015)
-        add(s, 'snowflake', [p + a * r, p + b * r, p - a * r, p - b * r], [(0, 0, 1)] * 4, [(0, 0)] * 4, [(0, 1, 2), (0, 2, 3)])
+        r = rng.uniform(.005, .012)
+        rim = [p + r * (a * cos(t) + b * sin(t)) * (1 if k % 2 else .6) for k, t in enumerate(np.linspace(0, 2 * pi, 12, endpoint=False))]
+        add(s, 'snowflake', rim, [(0, 0, 1)] * 12, [(0, 0)] * 12, [(0, k, k + 1) for k in range(1, 11)])
     return s
 
 

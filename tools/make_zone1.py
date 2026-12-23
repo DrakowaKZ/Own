@@ -569,7 +569,20 @@ def road(name, line, half, others=(), walk=0.0, marks=True):
                     outer += walk
             # Snow lies against the edge, so that nobody sees under the road
             edge = 0 if crossing else .14
-            strip('roof_snow', k, *((outer, outer + 1.0, edge, -.35) if side > 0 else (-outer - 1.0, -outer, -.35, edge)))
+            heap = lambda n: [(outer, edge), (outer + .45, edge + .05 + .07 * sin(n * 1.9 + side)), (outer + 1.1 + .4 * sin(n * 2.7), None), (outer + 2.0 + .7 * sin(n * 1.3 + 2 * side), None)]
+            rows = []
+            for n in (k, k + 1):
+                row = []
+                for j, (d, z) in enumerate(heap(n)):
+                    x, y = spots[n] + across[n] * side * d
+                    ground = surface(x, y) - height[n]
+                    row.append((x, y, height[n] + (z if z is not None else ground + (.10 if j == 2 else -.06) if ground < edge else ground + .01)))
+                rows.append(row)
+            for j in range(3):
+                q = [rows[0][j], rows[1][j], rows[1][j + 1], rows[0][j + 1]]
+                on_road = lambda c: any(np.hypot(*(o - c[:2]).T).min() < (5.4 if o is STREET else 4.7) for o in others)
+                if not any(on_road(c) for c in q):    # Never across a road that joins this one
+                    s.face('roof_snow', q if side > 0 else q[::-1], light=(0, 0, 1))
         if k % 2 == 0:
             n = min(k + 2, len(spots) - 1)
             run, angle = hypot(*(spots[n] - spots[k])), degrees(atan2(*(spots[n] - spots[k])[::-1]))
@@ -2093,11 +2106,11 @@ def furnish_with_magic(level, on_ground):
             'Enabled': True, 'AoMethod': 1, 'GtaoStrength': 1.3, 'GtaoPower': 1.4, 'GtaoWorldRadius': 1.6, 'GtaoMaxDepth': 160.0}}}),
         ('AZ::Render::EditorVignetteComponent', {'Controller': {'Configuration': {'Enabled': True, 'Intensity': .22}}}),
         ('AZ::Render::EditorDeferredFogComponent', {'Controller': {'Configuration': {
-            'Enabled': True, 'FogColor': [.44, .34, .62], 'FogStartDistance': 60.0, 'FogEndDistance': 900.0, 'FogDensityClamp': .42, 'FogMode': 0,
+            'Enabled': True, 'FogColor': [.50, .46, .60], 'FogStartDistance': 60.0, 'FogEndDistance': 900.0, 'FogDensityClamp': .42, 'FogMode': 0,
             'UseNoiseTextureShaderOption': False, 'EnableFogLayerShaderOption': False}}}),
         ('AZ::Render::EditorHDRColorGradingComponent', {'Controller': {'Configuration': {
             'Enabled': True, 'ColorGradingContrast': 10.0, 'ColorGradingPreSaturation': 20.0, 'ColorGradingFilterIntensity': 1.0, 'ColorGradingFilterMultiply': 0.0,
-            'SplitToneWeight': .30, 'SplitToneShadowsColor': [.44, .40, .60], 'SplitToneHighlightsColor': [.58, .51, .43]}}})])
+            'SplitToneWeight': .25, 'SplitToneShadowsColor': [.45, .48, .56], 'SplitToneHighlightsColor': [.58, .51, .43]}}})])
     place(level, sky_dome(), (0, 0, 0))
     place(level, rift_sky(), on_ground(*RIFT))
     for k, (x, y, up) in enumerate(((0, 0, 14), (32, 20, 6), (-34, 14, 6), (8, -36, 6))):

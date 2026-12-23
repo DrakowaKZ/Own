@@ -3202,7 +3202,7 @@
                         "Entity_[87300759993320]",
                         "Entity_[135013928717976]",
                         "Entity_[64273440951470]",
-                        "Entity_[96402084711867]"
+                        "Entity_[87465878176809]"
                     ]
                 },
                 "Component_[2711284891319780249]": {
@@ -3987,79 +3987,79 @@
                 }
             }
         },
-        "Entity_[96402084711867]": {
-            "Id": "Entity_[96402084711867]",
-            "Name": "neon",
+        "Entity_[87465878176809]": {
+            "Id": "Entity_[87465878176809]",
+            "Name": "stop_sign",
             "Components": {
-                "Component_[1044365211302644830]": {
+                "Component_[2414183919706520722]": {
                     "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
-                    "Id": 1044365211302644830,
+                    "Id": 2414183919706520722,
                     "Parent Entity": "Entity_[1038113960205]"
                 },
-                "Component_[8862718076061694933]": {
+                "Component_[597661408781278805]": {
                     "$type": "AZ::Render::EditorMeshComponent",
-                    "Id": 8862718076061694933,
+                    "Id": 597661408781278805,
                     "Controller": {
                         "Configuration": {
                             "ModelAsset": {
                                 "assetId": {
-                                    "guid": "{C26C48C0-8E6E-52D4-96A6-ED9279D7901D}",
-                                    "subId": 281840933
+                                    "guid": "{F717AD11-CDFB-52F4-AB48-40FB8E25D5BA}",
+                                    "subId": 277403049
                                 },
-                                "assetHint": "zones/zone1/bus_stop_neon.glb.azmodel"
+                                "assetHint": "zones/zone1/bus_stop_stop_sign.glb.azmodel"
                             }
                         }
                     }
                 },
-                "Component_[3848512300028968359]": {
+                "Component_[3804353622711731614]": {
                     "$type": "EditorMaterialComponent",
-                    "Id": 3848512300028968359,
+                    "Id": 3804353622711731614,
                     "Controller": {
                         "Configuration": {
                             "materials": {
                                 "{}": {
                                     "MaterialAsset": {
                                         "assetId": {
-                                            "guid": "{8E48FE0C-9E6D-505C-9E97-2C9333750886}"
+                                            "guid": "{A9F65520-8509-538F-8C0D-AFCA8A53FAF2}"
                                         },
-                                        "assetHint": "zones/zone1/neon.azmaterial"
+                                        "assetHint": "zones/zone1/stop_sign.azmaterial"
                                     }
                                 }
                             }
                         }
                     }
                 },
-                "Component_[216917328514824312]": {
+                "Component_[2612185290396230530]": {
                     "$type": "EditorDisabledCompositionComponent",
-                    "Id": 216917328514824312
+                    "Id": 2612185290396230530
                 },
-                "Component_[3875290757567105231]": {
+                "Component_[305626504067743426]": {
                     "$type": "EditorEntityIconComponent",
-                    "Id": 3875290757567105231
+                    "Id": 305626504067743426
                 },
-                "Component_[3806833837215748084]": {
+                "Component_[828103915079986116]": {
                     "$type": "EditorEntitySortComponent",
-                    "Id": 3806833837215748084
+                    "Id": 828103915079986116
                 },
-                "Component_[3415811415461984788]": {
+                "Component_[2190710494578810531]": {
                     "$type": "EditorInspectorComponent",
-                    "Id": 3415811415461984788
+                    "Id": 2190710494578810531
                 },
-                "Component_[8330528630592491288]": {
+                "Component_[3699949571748827575]": {
                     "$type": "EditorLockComponent",
-                    "Id": 8330528630592491288
+                    "Id": 3699949571748827575
                 },
-                "Component_[2898967210640745624]": {
+                "Component_[5475424998693991052]": {
                     "$type": "EditorOnlyEntityComponent",
-                    "Id": 2898967210640745624
+                    "Id": 5475424998693991052
                 },
-                "Component_[1029492645673218770]": {
+                "Component_[7360068477052056160]": {
                     "$type": "EditorPendingCompositionComponent",
-                    "Id": 1029492645673218770
+                    "Id": 7360068477052056160
                 },
-                "Component_[6405625393073056500]": {
+                "Component_[3990572246331042989]": {
                     "$type": "EditorVisibilityComponent",
-                    "Id": 6405625393073056500
+                    "Id": 3990572246331042989
                 }
             }
         },
@@ -44451,8 +44451,8 @@
                     "Id": 6646051083552831306,
                     "Child Entity Order": [
                         "Entity_[94104120014892]",
-                        "Entity_[26805105844872]",
-                        "Entity_[69705696050686]"
+                        "Entity_[69705696050686]",
+                        "Entity_[26805105844872]"
                     ]
                 },
                 "Component_[1819111772995710127]": {
@@ -44553,82 +44553,6 @@
                 }
             }
         },
-        "Entity_[26805105844872]": {
-            "Id": "Entity_[26805105844872]",
-            "Name": "roof_snow",
-            "Components": {
-                "Component_[4325752472127056003]": {
-                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
-                    "Id": 4325752472127056003,
-                    "Parent Entity": "Entity_[85612287678853]"
-                },
-                "Component_[2897653411177800943]": {
-                    "$type": "AZ::Render::EditorMeshComponent",
-                    "Id": 2897653411177800943,
-                    "Controller": {
-                        "Configuration": {
-                            "ModelAsset": {
-                                "assetId": {
-                                    "guid": "{95A0FEEA-FEDA-5A6C-887B-6A9304DF9BA5}",
-                                    "subId": 280405738
-                                },
-                                "assetHint": "zones/zone1/lane_3_roof_snow.glb.azmodel"
-                            }
-                        }
-                    }
-                },
-                "Component_[321049179554538996]": {
-                    "$type": "EditorMaterialComponent",
-                    "Id": 321049179554538996,
-                    "Controller": {
-                        "Configuration": {
-                            "materials": {
-                                "{}": {
-                                    "MaterialAsset": {
-                                        "assetId": {
-                                            "guid": "{1ACAB905-BA37-5960-85C5-DA8AA925D064}"
-                                        },
-                                        "assetHint": "zones/zone1/roof_snow.azmaterial"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "Component_[470203783464863349]": {
-                    "$type": "EditorDisabledCompositionComponent",
-                    "Id": 470203783464863349
-                },
-                "Component_[2366381728159341883]": {
-                    "$type": "EditorEntityIconComponent",
-                    "Id": 2366381728159341883
-                },
-                "Component_[7293729436330334225]": {
-                    "$type": "EditorEntitySortComponent",
-                    "Id": 7293729436330334225
-                },
-                "Component_[175636300720628035]": {
-                    "$type": "EditorInspectorComponent",
-                    "Id": 175636300720628035
-                },
-                "Component_[3168498131861047858]": {
-                    "$type": "EditorLockComponent",
-                    "Id": 3168498131861047858
-                },
-                "Component_[1537044596455094704]": {
-                    "$type": "EditorOnlyEntityComponent",
-                    "Id": 1537044596455094704
-                },
-                "Component_[8513582335428370428]": {
-                    "$type": "EditorPendingCompositionComponent",
-                    "Id": 8513582335428370428
-                },
-                "Component_[3680651326518736934]": {
-                    "$type": "EditorVisibilityComponent",
-                    "Id": 3680651326518736934
-                }
-            }
-        },
         "Entity_[69705696050686]": {
             "Id": "Entity_[69705696050686]",
             "Name": "concrete",
@@ -44702,6 +44626,82 @@
                 "Component_[8121866626098352244]": {
                     "$type": "EditorVisibilityComponent",
                     "Id": 8121866626098352244
+                }
+            }
+        },
+        "Entity_[26805105844872]": {
+            "Id": "Entity_[26805105844872]",
+            "Name": "roof_snow",
+            "Components": {
+                "Component_[4325752472127056003]": {
+                    "$type": "{27F1E1A1-8D9D-4C3B-BD3A-AFB9762449C0} TransformComponent",
+                    "Id": 4325752472127056003,
+                    "Parent Entity": "Entity_[85612287678853]"
+                },
+                "Component_[2897653411177800943]": {
+                    "$type": "AZ::Render::EditorMeshComponent",
+                    "Id": 2897653411177800943,
+                    "Controller": {
+                        "Configuration": {
+                            "ModelAsset": {
+                                "assetId": {
+                                    "guid": "{95A0FEEA-FEDA-5A6C-887B-6A9304DF9BA5}",
+                                    "subId": 280405738
+                                },
+                                "assetHint": "zones/zone1/lane_3_roof_snow.glb.azmodel"
+                            }
+                        }
+                    }
+                },
+                "Component_[321049179554538996]": {
+                    "$type": "EditorMaterialComponent",
+                    "Id": 321049179554538996,
+                    "Controller": {
+                        "Configuration": {
+                            "materials": {
+                                "{}": {
+                                    "MaterialAsset": {
+                                        "assetId": {
+                                            "guid": "{1ACAB905-BA37-5960-85C5-DA8AA925D064}"
+                                        },
+                                        "assetHint": "zones/zone1/roof_snow.azmaterial"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "Component_[470203783464863349]": {
+                    "$type": "EditorDisabledCompositionComponent",
+                    "Id": 470203783464863349
+                },
+                "Component_[2366381728159341883]": {
+                    "$type": "EditorEntityIconComponent",
+                    "Id": 2366381728159341883
+                },
+                "Component_[7293729436330334225]": {
+                    "$type": "EditorEntitySortComponent",
+                    "Id": 7293729436330334225
+                },
+                "Component_[175636300720628035]": {
+                    "$type": "EditorInspectorComponent",
+                    "Id": 175636300720628035
+                },
+                "Component_[3168498131861047858]": {
+                    "$type": "EditorLockComponent",
+                    "Id": 3168498131861047858
+                },
+                "Component_[1537044596455094704]": {
+                    "$type": "EditorOnlyEntityComponent",
+                    "Id": 1537044596455094704
+                },
+                "Component_[8513582335428370428]": {
+                    "$type": "EditorPendingCompositionComponent",
+                    "Id": 8513582335428370428
+                },
+                "Component_[3680651326518736934]": {
+                    "$type": "EditorVisibilityComponent",
+                    "Id": 3680651326518736934
                 }
             }
         },
@@ -307134,9 +307134,9 @@
                         "Configuration": {
                             "Enabled": true,
                             "FogColor": [
-                                0.44,
-                                0.34,
-                                0.62
+                                0.5,
+                                0.46,
+                                0.6
                             ],
                             "FogStartDistance": 60.0,
                             "FogEndDistance": 900.0,
@@ -307157,11 +307157,11 @@
                             "ColorGradingPreSaturation": 20.0,
                             "ColorGradingFilterIntensity": 1.0,
                             "ColorGradingFilterMultiply": 0.0,
-                            "SplitToneWeight": 0.3,
+                            "SplitToneWeight": 0.25,
                             "SplitToneShadowsColor": [
-                                0.44,
-                                0.4,
-                                0.6
+                                0.45,
+                                0.48,
+                                0.56
                             ],
                             "SplitToneHighlightsColor": [
                                 0.58,
