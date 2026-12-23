@@ -865,7 +865,10 @@ def make_level():
     level.instances['Instance_[244590891542927]'] = {'Source': 'Prefabs/Player_Camera.prefab', 'Patches': [
         {'op': 'replace', 'path': '/ContainerEntity/Components/Component_[17846312542567411904]/Parent Entity', 'value': f'../{root}'},
         *({'op': 'replace', 'path': f'/ContainerEntity/Components/Component_[17846312542567411904]/Transform Data/Translate/{k}', 'value': float(v)}
-          for k, v in enumerate((STOP[0], STOP[1] - 6, floor + 3)))]}
+          for k, v in enumerate((STOP[0], STOP[1] - 6, floor + 3))),
+        # The angle of the sample's own level, and far enough to see the towers beyond the edge
+        *({'op': 'add', 'path': f'/Entities/Entity_[49600613090343]/Components/Component_[7092071161962745685]/Controller/Configuration/{name}', 'value': v}
+          for name, v in (('Field of View', 55.0), ('Far Clip Plane Distance', 4096.0)))]}
     level.save(GAME / 'Levels' / LEVEL / f'{LEVEL}.prefab', [
         ('EditorPrefabComponent', {}),
         ('EditorTerrainWorldComponent', {'Configuration': {'MinHeight': -64.0, 'MaxHeight': 256.0}}),

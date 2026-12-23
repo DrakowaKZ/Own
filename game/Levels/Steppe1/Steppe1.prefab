@@ -30433,6 +30433,16 @@
                     "op": "replace",
                     "path": "/ContainerEntity/Components/Component_[17846312542567411904]/Transform Data/Translate/2",
                     "value": 7.8611104765397535
+                },
+                {
+                    "op": "add",
+                    "path": "/Entities/Entity_[49600613090343]/Components/Component_[7092071161962745685]/Controller/Configuration/Field of View",
+                    "value": 55.0
+                },
+                {
+                    "op": "add",
+                    "path": "/Entities/Entity_[49600613090343]/Components/Component_[7092071161962745685]/Controller/Configuration/Far Clip Plane Distance",
+                    "value": 4096.0
                 }
             ]
         }
