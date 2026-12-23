@@ -223,6 +223,10 @@ namespace MultiplayerSample
         }
 
 #if AZ_TRAIT_CLIENT
+        if (IsNetEntityRoleAutonomous() && IsWaitingForPlace(deltaTime))
+        {
+            return;
+        }
         const ViewStep lastStep = GetViewStep();
 #endif
 
@@ -322,6 +326,19 @@ namespace MultiplayerSample
     }
 
 #if AZ_TRAIT_CLIENT
+    bool NetworkPlayerMovementComponentController::IsWaitingForPlace(float deltaTime)
+    {
+        if (m_waitForPlaceSeconds <= 0.0f)
+        {
+            return false;
+        }
+        // Until its first correction, a new player is exactly at the origin. The time limit is for a level that really starts there.
+        m_waitForPlaceSeconds = GetEntity()->GetTransform()->GetWorldTranslation().IsClose(AZ::Vector3::CreateZero(), 0.05f)
+            ? m_waitForPlaceSeconds - deltaTime
+            : 0.0f;
+        return m_waitForPlaceSeconds > 0.0f;
+    }
+
     NetworkPlayerMovementComponentController::ViewStep NetworkPlayerMovementComponentController::GetViewStep()
     {
         ViewStep step;

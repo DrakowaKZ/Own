@@ -103,6 +103,10 @@ namespace MultiplayerSample
         };
         ViewStep GetViewStep();
 
+        //! True until the server has told where the player stands, so that nobody falls through the middle of the world.
+        bool IsWaitingForPlace(float deltaTime);
+        float m_waitForPlaceSeconds = 3.0f;
+
         ViewStep m_lastStep; //!< Before the newest input
         ViewStep m_newStep; //!< And after it
         SmoothView m_smoothView;
