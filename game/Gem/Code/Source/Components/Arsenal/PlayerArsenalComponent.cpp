@@ -46,6 +46,7 @@ namespace MultiplayerSample
     {
 #if AZ_TRAIT_CLIENT
         m_visuals.Activate(GetEntityId());
+        AZ::TickBus::Handler::BusConnect();
         if (IsNetEntityRoleAutonomous())
         {
             m_hud.Create();
@@ -56,6 +57,7 @@ namespace MultiplayerSample
     void PlayerArsenalComponent::OnDeactivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
     {
 #if AZ_TRAIT_CLIENT
+        AZ::TickBus::Handler::BusDisconnect();
         m_hud.Destroy();
         m_visuals.Deactivate();
 #endif
@@ -72,6 +74,28 @@ namespace MultiplayerSample
     }
 
 #if AZ_TRAIT_CLIENT
+    void PlayerArsenalComponent::OnAnimated(float deltaTime)
+    {
+        m_isAnimated = true;
+        m_animatedSeconds = deltaTime;
+    }
+
+    void PlayerArsenalComponent::OnTick([[maybe_unused]] float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
+    {
+        if (m_isAnimated)
+        {
+            m_isAnimated = false;
+            UpdateVisuals(m_animatedSeconds);
+        }
+    }
+
+    int PlayerArsenalComponent::GetTickOrder()
+    {
+        // The event scheduler moves the player at TICK_ATTACHMENT, which is after the animations. A weapon placed before that
+        // would stay behind the hand for one frame out of every few.
+        return AZ::TICK_ATTACHMENT + 1;
+    }
+
     void PlayerArsenalComponent::UpdateVisuals(float deltaTime)
     {
         ArsenalVisuals::Movement movement;

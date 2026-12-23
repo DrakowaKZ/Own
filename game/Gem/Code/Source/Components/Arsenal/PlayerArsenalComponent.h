@@ -9,6 +9,7 @@
 
 #include <Source/AutoGen/PlayerArsenalComponent.AutoComponent.h>
 #include <Source/Powers/PowerHits.h>
+#include <AzCore/Component/TickBus.h>
 #include <AzCore/EBus/ScheduledEvent.h>
 #include <StartingPointInput/InputEventNotificationBus.h>
 
@@ -23,6 +24,9 @@ namespace MultiplayerSample
     //! The owning client predicts its own attacks. Only the server decides what gets hit.
     class PlayerArsenalComponent
         : public PlayerArsenalComponentBase
+#if AZ_TRAIT_CLIENT
+        , private AZ::TickBus::Handler
+#endif
     {
     public:
         AZ_MULTIPLAYER_COMPONENT(MultiplayerSample::PlayerArsenalComponent, s_playerArsenalComponentConcreteUuid, MultiplayerSample::PlayerArsenalComponentBase);
@@ -38,8 +42,8 @@ namespace MultiplayerSample
         bool HasWeapon() const;
 
 #if AZ_TRAIT_CLIENT
-        //! Called every frame after the animations moved the skeleton and before it gets drawn.
-        void UpdateVisuals(float deltaTime);
+        //! Called every frame after the animations moved the skeleton.
+        void OnAnimated(float deltaTime);
 
         //! How fast the legs should move, because attacks slow the player down.
         float GetVisualMoveScale() const;
@@ -56,6 +60,16 @@ namespace MultiplayerSample
         void HandleRPC_WeaponHit(AzNetworking::IConnection* invokingConnection, const uint8_t& weapon, const AZ::Vector3& position) override;
 
     private:
+        //! AZ::TickBus interface
+        //! @{
+        void OnTick(float deltaTime, AZ::ScriptTimePoint time) override;
+        int GetTickOrder() override;
+        //! @}
+
+        void UpdateVisuals(float deltaTime);
+
+        bool m_isAnimated = false; //!< The skeleton has a new pose that the weapons still have to change
+        float m_animatedSeconds = 0.0f;
         ArsenalVisuals m_visuals;
         ArsenalHud m_hud;
 #endif

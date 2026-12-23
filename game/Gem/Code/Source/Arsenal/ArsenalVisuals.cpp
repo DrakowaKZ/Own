@@ -407,6 +407,8 @@ namespace MultiplayerSample
         {
             return;
         }
+        // The player may have moved since the animations ran
+        actorInstance->UpdateWorldTransform();
         ActorSkeleton skeleton(*actorInstance);
         if (!skeleton.IsComplete())
         {
