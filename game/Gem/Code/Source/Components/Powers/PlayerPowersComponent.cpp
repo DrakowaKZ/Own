@@ -102,8 +102,17 @@ namespace MultiplayerSample
     {
     }
 
-    void PlayerPowersComponentController::OnActivate([[maybe_unused]] Multiplayer::EntityIsMigrating entityIsMigrating)
+    void PlayerPowersComponentController::OnActivate(Multiplayer::EntityIsMigrating entityIsMigrating)
     {
+        if (entityIsMigrating == Multiplayer::EntityIsMigrating::False)
+        {
+            // The generated code leaves arrays uninitialized, and a random cooldown could lock a power for good
+            for (uint32_t i = 0; i < PowerCount; ++i)
+            {
+                SetCooldowns(i, 0.0f);
+            }
+        }
+
         if (IsNetEntityRoleAutonomous())
         {
             for (const PowerDef& power : GetPowerDefs())
