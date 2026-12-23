@@ -126,7 +126,8 @@ namespace MultiplayerSample
 
         AZ::Entity* attacker = nullptr;
         AZ::ComponentApplicationBus::BroadcastResult(attacker, &AZ::ComponentApplicationBus::Events::FindEntity, attackerId);
-        const bool isEnemyAttack = attacker != nullptr && attacker->FindComponent<EnemyComponent>() != nullptr;
+        auto* enemyAttacker = attacker != nullptr ? attacker->FindComponent<EnemyComponent>() : nullptr;
+        const bool isEnemyAttack = enemyAttacker != nullptr;
 
         // One entity can have several colliders, but gets hit once. Attackers never hit themselves.
         AZStd::unordered_set<AZ::EntityId> hitEntities{ attackerId };
@@ -164,11 +165,18 @@ namespace MultiplayerSample
             pushDirection = (pushDirection + AZ::Vector3::CreateAxisZ(0.6f)).GetNormalized();
             const AZ::Vector3 pushVelocity = pushDirection * power.m_knockback * strength;
 
+            float damage = power.m_damage * strength;
+            auto* enemyController = enemy != nullptr ? static_cast<EnemyComponentController*>(enemy->GetController()) : nullptr;
+            if (enemyController != nullptr)
+            {
+                damage = enemyController->GetDamage(power.m_element, damage, attacker != nullptr ? attacker->GetTransform()->GetWorldTranslation() : center);
+            }
+
             bool isHit = false;
             if (auto* health = entity->FindComponent<NetworkHealthComponent>())
             {
                 isHit = true;
-                health->SendHealthDelta(-power.m_damage * strength);
+                health->SendHealthDelta(-damage);
             }
 
             if (auto* rigidBody = entity->FindComponent<Multiplayer::NetworkRigidBodyComponent>())
@@ -186,18 +194,24 @@ namespace MultiplayerSample
                     controller->HandleApplyImpulse(nullptr, pushVelocity, /*external=*/true);
                 }
             }
-            if (enemy != nullptr)
+            if (enemyController != nullptr)
             {
-                if (auto* controller = static_cast<EnemyComponentController*>(enemy->GetController()))
+                enemyController->OnHit(attackerId, damage, pushVelocity);
+            }
+            // A magic shield stops the blow and throws the attacker off balance
+            if (shielded && isEnemyAttack && (isSlash || power.m_kind == PowerKind::Slam))
+            {
+                if (auto* controller = static_cast<EnemyComponentController*>(enemyAttacker->GetController()))
                 {
-                    controller->OnHit(attackerId, power.m_damage * strength, pushVelocity);
+                    controller->OnBlocked();
                 }
             }
             if (isHit)
             {
                 // Players and enemies stand on their position, so aim for the body
-                const bool isStanding = enemy != nullptr || entity->FindComponent<NetworkPlayerMovementComponent>() != nullptr;
-                hitPositions.push_back(center + offset + AZ::Vector3::CreateAxisZ(isStanding ? 1.1f : 0.0f));
+                const float bodyHeight = enemy != nullptr ? enemy->GetDef().m_bodyHeight
+                    : entity->FindComponent<NetworkPlayerMovementComponent>() != nullptr ? 1.1f : 0.0f;
+                hitPositions.push_back(center + offset + AZ::Vector3::CreateAxisZ(bodyHeight));
             }
         }
         return hitPositions;

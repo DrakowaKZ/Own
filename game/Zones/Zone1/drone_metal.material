@@ -1,0 +1,12 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.38,
+        "metallic.factor": 0.55,
+        "uv.tileU": 2.0,
+        "uv.tileV": 2.0,
+        "baseColor.textureMap": "./drone_metal_basecolor.png",
+        "normal.textureMap": "./drone_metal_normal.png"
+    }
+}

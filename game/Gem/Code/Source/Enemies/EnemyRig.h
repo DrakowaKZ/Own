@@ -14,7 +14,8 @@
 
 namespace MultiplayerSample
 {
-    //! The pieces of an enemy's body. Every piece is a model with its joint at the origin, the front to Y and Z up.
+    //! The pieces of an enemy's body, named after a man. The arms of a wolf are its front legs, and a drone has a rotor
+    //! at the end of each limb. Every piece is a model with its joint at the origin, the front to Y and Z up.
     enum class BodyPart : uint8_t
     {
         Pelvis,
@@ -51,15 +52,21 @@ namespace MultiplayerSample
         return t * t * (3.0f - 2.0f * t);
     }
 
-    //! What the body does at a moment, without walking.
-    BodyPose GetStandPose(float seconds);
-    BodyPose GetAttackPose(uint32_t attack, const EnemyAttackDef& def, float seconds, const BodyPose& stand);
-    BodyPose GetStaggerPose(float seconds, float length, const BodyPose& stand);
+    //! What the body does at a moment, without walking. guard: 0 to 1, how much it covers itself with its plates
+    BodyPose GetStandPose(EnemyKind kind, float seconds, float guard);
+    BodyPose GetAttackPose(EnemyKind kind, uint32_t attack, const EnemyAttackDef& def, float seconds, const BodyPose& stand);
+    BodyPose GetStaggerPose(EnemyKind kind, float seconds, float length, const BodyPose& stand);
     //! Adds steps. cycle: 0 to 1 for two steps, amount: 0 stands, 1 walks
-    void AddWalk(BodyPose& pose, float cycle, float amount);
+    void AddWalk(EnemyKind kind, BodyPose& pose, float cycle, float amount);
+    //! Turns the rotors of a machine.
+    void AddSpin(BodyPose& pose, float degrees);
+
+    //! Whether magic holds loose stones together. They fall apart into a heap, all others lie down in their rest pose.
+    bool IsLoose(EnemyKind kind);
+    BodyPose GetRestPose(EnemyKind kind);
 
     //! Places of the pieces relative to the ground under the enemy.
-    BodyTransforms GetBody(const BodyPose& pose);
-    //! The same pieces on the ground as a heap of stones.
+    BodyTransforms GetBody(EnemyKind kind, const BodyPose& pose);
+    //! The pieces of a loose body on the ground.
     const BodyTransforms& GetHeap();
 }

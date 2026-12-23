@@ -1,0 +1,20 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.86,
+        "uv.tileU": 0.9,
+        "uv.tileV": 0.9,
+        "emissive.enable": true,
+        "emissive.color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "emissive.intensity": 3.2,
+        "baseColor.textureMap": "./thrower_stone_basecolor.png",
+        "normal.textureMap": "./thrower_stone_normal.png",
+        "emissive.textureMap": "./thrower_stone_emissive.png"
+    }
+}

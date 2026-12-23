@@ -1,0 +1,10 @@
+{
+    "materialType": "@gemroot:Atom_Feature_Common@/Assets/Materials/Types/StandardPBR.materialtype",
+    "materialTypeVersion": 5,
+    "propertyValues": {
+        "roughness.factor": 0.52,
+        "metallic.factor": 0.35,
+        "baseColor.textureMap": "./armor_plate_basecolor.png",
+        "normal.textureMap": "./armor_plate_normal.png"
+    }
+}

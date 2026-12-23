@@ -9,7 +9,6 @@
 
 #include <Source/Components/NetworkHealthComponent.h>
 #include <Source/Components/Powers/PlayerPowersComponent.h>
-#include <Source/Powers/PowerHits.h>
 #include <Multiplayer/Components/NetBindComponent.h>
 #include <AzCore/Component/TransformBus.h>
 #include <AzCore/Interface/Interface.h>
@@ -131,7 +130,7 @@ namespace MultiplayerSample
     void EnemyComponent::OnTick(float deltaTime, [[maybe_unused]] AZ::ScriptTimePoint time)
     {
         const auto* health = GetEntity()->FindComponent<NetworkHealthComponent>();
-        m_visuals.Update(GetEnemyState(), GetStateCount(), GetAttackIndex(), health->GetHealth() / GetDef().m_health, deltaTime);
+        m_visuals.Update(GetEnemyState(), GetStateCount(), GetAttackIndex(), health->GetHealth() / GetDef().m_health, static_cast<float>(GetArmor()) * 0.01f, deltaTime);
 
         // Nobody bumps into the remains. The controller does the same on the server.
         const bool solid = GetEnemyState() != EnemyState::Dead;
@@ -141,6 +140,20 @@ namespace MultiplayerSample
             Physics::RigidBodyRequestBus::Event(GetEntityId(),
                 solid ? &Physics::RigidBodyRequestBus::Events::EnablePhysics : &Physics::RigidBodyRequestBus::Events::DisablePhysics);
         }
+    }
+#endif
+
+#if AZ_TRAIT_CLIENT
+    void EnemyComponent::HandleRPC_Shot([[maybe_unused]] AzNetworking::IConnection* invokingConnection, const uint8_t& attack,
+        const uint16_t& shotId, const AZ::Vector3& origin, const AZ::Vector3& target)
+    {
+        m_visuals.PlayShot(attack, shotId, origin, target);
+    }
+
+    void EnemyComponent::HandleRPC_ShotImpact([[maybe_unused]] AzNetworking::IConnection* invokingConnection, const uint8_t& attack,
+        const uint16_t& shotId, const AZ::Vector3& position)
+    {
+        m_visuals.PlayShotImpact(attack, shotId, position);
     }
 #endif
 
@@ -162,6 +175,8 @@ namespace MultiplayerSample
             m_heading = m_homeHeading;
             m_random.SetSeed(static_cast<AZ::u64>(GetEntityId()));
             GetNetworkHealthComponentController()->SetHealth(GetParent().GetDef().m_health);
+            SetArmorLeft(GetParent().GetDef().m_armor);
+            m_circleSide = m_random.GetRandomFloat() < 0.5f ? -1.0f : 1.0f;
             m_lastUpdateMs = AZ::GetElapsedTimeMs();
             m_updateEvent.Enqueue(UpdateMs, true);
         }
@@ -172,6 +187,7 @@ namespace MultiplayerSample
     {
 #if AZ_TRAIT_SERVER
         m_updateEvent.RemoveFromQueue();
+        m_shots.clear();
 #endif
     }
 
@@ -181,7 +197,74 @@ namespace MultiplayerSample
         SetState(static_cast<uint8_t>(state));
         SetStateCount(static_cast<uint8_t>(GetStateCount() + 1));
         m_stateSeconds = 0.0f;
-        m_hasHit = false;
+        m_hitCount = 0;
+        if (state == EnemyState::Wake)
+        {
+            WakePack();
+        }
+    }
+
+    AZ::Vector3 EnemyComponentController::GetFront() const
+    {
+        return AZ::Vector3(-AZ::Sin(m_heading), AZ::Cos(m_heading), 0.0f);
+    }
+
+    void EnemyComponentController::SetArmorLeft(float armor)
+    {
+        const float full = GetParent().GetDef().m_armor;
+        m_armorLeft = AZStd::max(0.0f, armor);
+        // The last bit still counts as armor
+        SetArmor(full > 0.0f ? static_cast<uint8_t>(AZStd::min(100.0f, ceilf(100.0f * m_armorLeft / full))) : 0);
+    }
+
+    void EnemyComponentController::WakePack()
+    {
+        const EnemyDef& def = GetParent().GetDef();
+        for (EnemyComponent* other : s_enemies)
+        {
+            if (other != &GetParent() && other->GetKind() == GetParent().GetKind() && other->GetEnemyState() == EnemyState::Sleep &&
+                other->GetEntity()->GetTransform()->GetWorldTranslation().GetDistance(m_position) < def.m_packDistance)
+            {
+                if (auto* controller = static_cast<EnemyComponentController*>(other->GetController()))
+                {
+                    controller->m_targetId = m_targetId;
+                    controller->SetEnemyState(EnemyState::Wake); // This one wakes those who are near it
+                }
+            }
+        }
+    }
+
+    bool EnemyComponentController::CanAttackNow() const
+    {
+        const uint32_t limit = GetParent().GetDef().m_packAttackers;
+        uint32_t attackers = 0;
+        for (EnemyComponent* other : s_enemies)
+        {
+            if (limit > 0 && other != &GetParent() && other->GetKind() == GetParent().GetKind() && other->GetEnemyState() == EnemyState::Attack)
+            {
+                const auto* controller = static_cast<const EnemyComponentController*>(other->GetController());
+                // The next one may start when the last one has hit
+                attackers += controller && controller->m_targetId == m_targetId && controller->m_hitCount == 0 ? 1 : 0;
+            }
+        }
+        return limit == 0 || attackers < limit;
+    }
+
+    bool EnemyComponentController::CanSee(const AZ::Vector3& targetPlace) const
+    {
+        const EnemyAttackDef& attack = GetParent().GetDef().m_attacks[0];
+        if (attack.m_hit.m_kind != PowerKind::Projectile)
+        {
+            return true;
+        }
+        AzPhysics::RayCastRequest request;
+        request.m_start = m_position + AZ::Vector3::CreateAxisZ(m_lift + attack.m_shotOrigin.GetZ());
+        const AZ::Vector3 way = targetPlace + AZ::Vector3::CreateAxisZ(1.1f) - request.m_start;
+        request.m_distance = way.GetLength();
+        request.m_direction = way.GetNormalizedSafe();
+        request.m_queryType = AzPhysics::SceneQuery::QueryType::Static;
+        const AzPhysics::SceneQueryHits result = QueryWorld(request);
+        return !(result && result.m_hits[0].IsValid());
     }
 
     PlayerPowersComponent* EnemyComponentController::FindTarget(float maxDistance) const
@@ -255,13 +338,10 @@ namespace MultiplayerSample
         return false;
     }
 
-    void EnemyComponentController::WalkTo(const AZ::Vector3& place, float deltaTime)
+    AZ::Vector3 EnemyComponentController::GetSeparation() const
     {
-        const EnemyDef& def = GetParent().GetDef();
-        const float angle = TurnTo(place, deltaTime, 1.0f);
-        AZ::Vector3 way = Flat(place - m_position).GetNormalizedSafe();
-
         // Keep some room between two enemies
+        AZ::Vector3 way = AZ::Vector3::CreateZero();
         for (const EnemyComponent* other : s_enemies)
         {
             if (other == &GetParent() || other->GetEnemyState() == EnemyState::Dead)
@@ -270,12 +350,39 @@ namespace MultiplayerSample
             }
             const AZ::Vector3 apart = Flat(m_position - other->GetEntity()->GetTransform()->GetWorldTranslation());
             const float distance = apart.GetLength();
-            const float room = def.m_radius + other->GetDef().m_radius + 0.8f;
+            const float room = GetParent().GetDef().m_radius + other->GetDef().m_radius + 0.8f;
             if (distance > 0.01f && distance < room)
             {
                 way += apart / distance * (1.0f - distance / room) * 1.6f;
             }
         }
+        return way;
+    }
+
+    void EnemyComponentController::Circle(const AZ::Vector3& targetPlace, float distance, float deltaTime)
+    {
+        const EnemyDef& def = GetParent().GetDef();
+        if (def.m_circleSpeed <= 0.0f || distance < 0.05f)
+        {
+            return;
+        }
+        const AZ::Vector3 forward = Flat(targetPlace - m_position) / distance;
+        const AZ::Vector3 side(-forward.GetY(), forward.GetX(), 0.0f);
+        // A pack stays around its prey, the others only care about not being too near
+        const float approach = AZ::GetClamp((distance - def.m_keepDistance) * 0.6f, -1.5f, def.m_packAttackers > 0 ? 1.0f : 0.0f);
+        const AZ::Vector3 way = side * m_circleSide + forward * approach + GetSeparation();
+        if (!Move(way.GetNormalizedSafe() * def.m_circleSpeed * (approach < -0.5f ? 1.4f : 1.0f) * deltaTime))
+        {
+            m_circleSide = -m_circleSide;
+        }
+    }
+
+    void EnemyComponentController::WalkTo(const AZ::Vector3& place, float deltaTime)
+    {
+        const EnemyDef& def = GetParent().GetDef();
+        const float angle = TurnTo(place, deltaTime, 1.0f);
+        AZ::Vector3 way = Flat(place - m_position).GetNormalizedSafe();
+        way += GetSeparation();
         const float speed = def.m_speed * AZStd::max(0.0f, AZ::Cos(AZStd::min(angle, AZ::Constants::HalfPi)));
         const AZ::Vector3 before = m_position;
         Move(way.GetNormalizedSafe() * speed * deltaTime);
@@ -284,17 +391,92 @@ namespace MultiplayerSample
 
     void EnemyComponentController::StartAttack(float distance)
     {
-        const bool isClose = distance < GetParent().GetDef().m_attackDistance * 0.8f;
-        SetAttackIndex(m_random.GetRandomFloat() < (isClose ? 0.45f : 0.2f) ? 1 : 0);
+        const EnemyDef& def = GetParent().GetDef();
+        SetAttackIndex(m_random.GetRandomFloat() < (distance < def.m_closeDistance ? def.m_closeChance : def.m_farChance) ? 1 : 0);
         SetEnemyState(EnemyState::Attack);
     }
 
     void EnemyComponentController::Hit()
     {
         const PowerDef& hit = GetParent().GetDef().m_attacks[GetAttackIndex()].m_hit;
-        const AZ::Vector3 front(-AZ::Sin(m_heading), AZ::Cos(m_heading), 0.0f);
+        const AZ::Vector3 front = GetFront();
         const bool isSlam = hit.m_kind == PowerKind::Slam;
         HitArea(GetEntityId(), hit, m_position + front * (isSlam ? hit.m_range : 0.0f) + AZ::Vector3::CreateAxisZ(isSlam ? 0.0f : 1.0f), front);
+    }
+
+    void EnemyComponentController::Shoot(const PlayerPowersComponent* target)
+    {
+        const uint8_t index = GetAttackIndex();
+        const EnemyAttackDef& attack = GetParent().GetDef().m_attacks[index];
+        const AZ::Vector3 origin = m_position + AZ::Vector3::CreateAxisZ(m_lift) +
+            AZ::Quaternion::CreateRotationZ(m_heading).TransformVector(attack.m_shotOrigin);
+        AZ::Vector3 direction = GetFront();
+        if (target)
+        {
+            // Never backwards, even when the target has run around it
+            const AZ::Vector3 way = target->GetEntity()->GetTransform()->GetWorldTranslation() + AZ::Vector3::CreateAxisZ(1.0f) - origin;
+            direction = way.GetNormalizedSafe().Dot(direction) > 0.4f ? way.GetNormalizedSafe() : direction;
+        }
+        ++m_shotId;
+        m_shots.push_back({ index, { &attack.m_hit, m_shotId, origin, direction, attack.m_hit.m_range } });
+        RPC_Shot(index, m_shotId, origin, origin + direction * attack.m_hit.m_range);
+    }
+
+    void EnemyComponentController::UpdateShots(float deltaTime)
+    {
+        for (size_t i = 0; i < m_shots.size();)
+        {
+            if (AdvanceProjectile(GetEntityId(), m_shots[i].m_projectile, deltaTime))
+            {
+                ++i;
+                continue;
+            }
+            const Shot shot = m_shots[i];
+            m_shots.erase(m_shots.begin() + i);
+            RPC_ShotImpact(shot.m_attack, shot.m_projectile.m_castId, shot.m_projectile.m_position);
+            HitArea(GetEntityId(), *shot.m_projectile.m_power, shot.m_projectile.m_position);
+        }
+    }
+
+    float EnemyComponentController::GetDamage(PowerElement element, float damage, const AZ::Vector3& attackerPlace)
+    {
+        constexpr float ThroughArmor = 0.15f;
+        const EnemyDef& def = GetParent().GetDef();
+        if (GetParent().GetEnemyState() == EnemyState::Dead)
+        {
+            return 0.0f;
+        }
+        const float scaled = element == def.m_weakElement ? damage * def.m_weakScale : damage;
+        if (def.m_armor <= 0.0f)
+        {
+            return scaled;
+        }
+        const AZ::Vector3 way = Flat(attackerPlace - m_position);
+        const bool isFront = way.GetLength() < 0.05f || way.GetNormalized().Dot(GetFront()) > 0.2f;
+        if (m_armorLeft <= 0.0f || !isFront)
+        {
+            return damage;
+        }
+        SetArmorLeft(m_armorLeft - scaled);
+        if (m_armorLeft <= 0.0f)
+        {
+            m_staggerPause = def.m_staggerPause;
+            SetEnemyState(EnemyState::Stagger);
+        }
+        return damage * ThroughArmor;
+    }
+
+    void EnemyComponentController::OnBlocked()
+    {
+        const EnemyDef& def = GetParent().GetDef();
+        const EnemyState state = GetParent().GetEnemyState();
+        if (state == EnemyState::Dead || state == EnemyState::Stagger)
+        {
+            return;
+        }
+        SetArmorLeft(m_armorLeft - def.m_armor * 0.5f);
+        m_staggerPause = def.m_staggerPause;
+        SetEnemyState(EnemyState::Stagger);
     }
 
     void EnemyComponentController::OnHit(AZ::EntityId attackerId, float damage, const AZ::Vector3& pushVelocity)
@@ -336,13 +518,20 @@ namespace MultiplayerSample
         m_stateSeconds += deltaTime;
         m_staggerPause -= deltaTime;
         m_pauseSeconds -= deltaTime;
+        UpdateShots(deltaTime);
+
+        // Machines take off when they wake up, and sink when something hits them hard
+        const bool isDown = state == EnemyState::Sleep || state == EnemyState::Dead;
+        const float lift = isDown ? 0.0f : state == EnemyState::Stagger ? def.m_hoverHeight * 0.25f : def.m_hoverHeight;
+        const float climb = (state == EnemyState::Dead ? 9.0f : state == EnemyState::Stagger ? 4.0f : 2.2f) * deltaTime;
+        m_lift += AZ::GetClamp(lift - m_lift, -climb, climb);
 
         if (state != EnemyState::Dead && health->GetHealth() <= 0.0f)
         {
             SetEnemyState(EnemyState::Dead);
             SetSolid(false);
             m_push = AZ::Vector3::CreateZero();
-            return;
+            state = EnemyState::Dead;
         }
 
         if (state != EnemyState::Dead && m_push.GetLength() > 0.1f)
@@ -391,17 +580,23 @@ namespace MultiplayerSample
                     SetEnemyState(EnemyState::Return);
                 }
             }
-            else if (distance > def.m_attackDistance * 0.85f)
+            else if (distance > def.m_attackDistance * (m_isCircling ? 1.0f : 0.85f) || !CanSee(targetPlace))
             {
+                m_isCircling = false;
                 WalkTo(targetPlace, deltaTime);
             }
             else
             {
                 m_strandedSeconds = 0.0f;
-                const bool sameHeight = AZ::Abs(targetPlace.GetZ() - m_position.GetZ()) < 2.5f;
-                if (TurnTo(targetPlace, deltaTime, 1.0f) < 0.5f && m_pauseSeconds <= 0.0f && sameHeight)
+                m_isCircling = def.m_circleSpeed > 0.0f;
+                const bool isInReach = def.m_attacks[0].m_hit.m_kind == PowerKind::Projectile || AZ::Abs(targetPlace.GetZ() - m_position.GetZ()) < 2.5f;
+                if (TurnTo(targetPlace, deltaTime, 1.0f) < 0.5f && m_pauseSeconds <= 0.0f && isInReach && CanAttackNow())
                 {
                     StartAttack(distance);
+                }
+                else
+                {
+                    Circle(targetPlace, distance, deltaTime);
                 }
             }
             break;
@@ -409,23 +604,32 @@ namespace MultiplayerSample
         case EnemyState::Attack:
         {
             const EnemyAttackDef& attack = def.m_attacks[GetAttackIndex()];
+            const bool isShot = attack.m_hit.m_kind == PowerKind::Projectile;
             // It follows the target only in the first part of the windup, so that a step aside works
-            if (m_stateSeconds < attack.m_hitSeconds * 0.6f)
+            if (m_stateSeconds < attack.m_hitSeconds * 0.6f || isShot)
             {
                 TurnTo(targetPlace, deltaTime, 0.8f);
             }
-            else if (!m_hasHit && m_stateSeconds < attack.m_hitSeconds && distance > 1.6f)
+            else if (m_hitCount == 0 && m_stateSeconds < attack.m_hitSeconds && distance > 1.6f)
             {
-                Move(AZ::Vector3(-AZ::Sin(m_heading), AZ::Cos(m_heading), 0.0f) * 2.2f * deltaTime);
+                Move(GetFront() * attack.m_lungeSpeed * deltaTime);
             }
-            if (!m_hasHit && m_stateSeconds >= attack.m_hitSeconds)
+            if (m_hitCount < attack.m_shotCount && m_stateSeconds >= attack.m_hitSeconds + attack.m_shotSeconds * static_cast<float>(m_hitCount))
             {
-                m_hasHit = true;
-                Hit();
+                ++m_hitCount;
+                if (isShot)
+                {
+                    Shoot(target);
+                }
+                else
+                {
+                    Hit(); // A shield can stop it, which ends this attack
+                }
             }
-            if (m_stateSeconds >= attack.m_seconds)
+            if (GetParent().GetEnemyState() == EnemyState::Attack && m_stateSeconds >= attack.m_seconds)
             {
                 m_pauseSeconds = def.m_pauseSeconds * m_random.GetRandomFloat() * 2.0f;
+                m_circleSide = m_random.GetRandomFloat() < 0.5f ? -1.0f : 1.0f;
                 SetEnemyState(EnemyState::Chase);
             }
             break;
@@ -453,6 +657,7 @@ namespace MultiplayerSample
             {
                 m_strandedSeconds = 0.0f;
                 health->SetHealth(def.m_health);
+                SetArmorLeft(def.m_armor);
                 SetEnemyState(EnemyState::Sleep);
             }
             break;
@@ -466,6 +671,7 @@ namespace MultiplayerSample
                 if (FindTarget(30.0f) == nullptr)
                 {
                     health->SetHealth(def.m_health);
+                    SetArmorLeft(def.m_armor);
                     SetEnemyState(EnemyState::Sleep);
                     SetSolid(true);
                 }
@@ -473,7 +679,8 @@ namespace MultiplayerSample
             break;
         }
 
-        const AZ::Transform place = AZ::Transform::CreateFromQuaternionAndTranslation(AZ::Quaternion::CreateRotationZ(m_heading), m_position);
+        const AZ::Transform place = AZ::Transform::CreateFromQuaternionAndTranslation(AZ::Quaternion::CreateRotationZ(m_heading),
+            m_position + AZ::Vector3::CreateAxisZ(m_lift));
         if (!GetEntity()->GetTransform()->GetWorldTM().IsClose(place, 0.0005f))
         {
             GetEntity()->GetTransform()->SetWorldTM(place);

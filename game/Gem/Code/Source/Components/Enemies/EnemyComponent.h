@@ -9,6 +9,7 @@
 
 #include <Source/AutoGen/EnemyComponent.AutoComponent.h>
 #include <Source/Enemies/EnemyTypes.h>
+#include <Source/Powers/PowerHits.h>
 #include <AzCore/Component/TickBus.h>
 #include <AzCore/EBus/ScheduledEvent.h>
 #include <AzCore/Math/Random.h>
@@ -43,6 +44,11 @@ namespace MultiplayerSample
         static bool IsAnyAwakeNear(const AZ::Vector3& position, float distance);
 
 #if AZ_TRAIT_CLIENT
+        void HandleRPC_Shot(AzNetworking::IConnection* invokingConnection, const uint8_t& attack, const uint16_t& shotId,
+            const AZ::Vector3& origin, const AZ::Vector3& target) override;
+        void HandleRPC_ShotImpact(AzNetworking::IConnection* invokingConnection, const uint8_t& attack, const uint16_t& shotId,
+            const AZ::Vector3& position) override;
+
     private:
         void OnTick(float deltaTime, AZ::ScriptTimePoint time) override;
 
@@ -64,7 +70,29 @@ namespace MultiplayerSample
         //! Somebody hit this enemy. The damage itself goes to its NetworkHealthComponent.
         void OnHit(AZ::EntityId attackerId, float damage, const AZ::Vector3& pushVelocity);
 
+        //! What is left of a hit after armor and weaknesses. The armor wears off.
+        float GetDamage(PowerElement element, float damage, const AZ::Vector3& attackerPlace);
+
+        //! Somebody stopped its attack with a shield.
+        void OnBlocked();
+
     private:
+        struct Shot
+        {
+            uint8_t m_attack;
+            PowerProjectile m_projectile;
+        };
+
+        void SetArmorLeft(float armor);
+        void WakePack();
+        bool CanAttackNow() const;
+        bool CanSee(const AZ::Vector3& targetPlace) const;
+        void Shoot(const PlayerPowersComponent* target);
+        void UpdateShots(float deltaTime);
+        //! Moves around the target and keeps the distance, always looking at it.
+        void Circle(const AZ::Vector3& targetPlace, float distance, float deltaTime);
+        AZ::Vector3 GetSeparation() const;
+        AZ::Vector3 GetFront() const;
         void Update();
         void SetEnemyState(EnemyState state);
         void StartAttack(float distance);
@@ -90,7 +118,13 @@ namespace MultiplayerSample
         float m_staggerPause = 0.0f;
         float m_searchSeconds = 0.0f;
         float m_strandedSeconds = 0.0f;
-        bool m_hasHit = false;
+        float m_armorLeft = 0.0f;
+        float m_lift = 0.0f;        //!< How high it flies now
+        float m_circleSide = 1.0f;
+        bool m_isCircling = false;
+        uint32_t m_hitCount = 0;    //!< Hits or shots of the current attack that are done
+        uint16_t m_shotId = 0;
+        AZStd::vector<Shot> m_shots;
         AZ::EntityId m_targetId;
         AZ::SimpleLcgRandom m_random;
         AZ::TimeMs m_lastUpdateMs = AZ::Time::ZeroTimeMs;

@@ -1832,8 +1832,8 @@ def blob(s, material, center, size, seed, turn=0.0, lean=0.0):
             s.face(material, [a[j], b[i], b[j]])
 
 
-def spike(s, base, way, length, radius, seed):
-    """A crystal that grows from base in any direction"""
+def spike(s, base, way, length, radius, seed, material='rift_crystal'):
+    """A crystal or a splinter that grows from base in any direction"""
     rng = np.random.default_rng(seed)
     base, way = np.asarray(base, float), np.asarray(way, float) / np.linalg.norm(way)
     side = np.cross(way, [0, 1, 0] if abs(way[1]) < .8 else [1, 0, 0])
@@ -1845,8 +1845,8 @@ def spike(s, base, way, length, radius, seed):
     tip = base + way * length
     for k in range(5):
         j = (k + 1) % 5
-        s.face('rift_crystal', [low[k], low[j], mid[j], mid[k]], [(0, 1), (1, 1), (.86, .36), (.14, .36)])
-        s.face('rift_crystal', [mid[k], mid[j], tip], [(.14, .36), (.86, .36), (.5, 0)])
+        s.face(material, [low[k], low[j], mid[j], mid[k]], [(0, 1), (1, 1), (.86, .36), (.14, .36)])
+        s.face(material, [mid[k], mid[j], tip], [(.14, .36), (.86, .36), (.5, 0)])
 
 
 def make_shard():
@@ -1910,6 +1910,275 @@ def make_shard():
         s.save()
 
 
+PIECES = ('pelvis', 'chest', 'head', 'arm_l', 'fist_l', 'arm_r', 'fist_r', 'thigh_l', 'shin_l', 'thigh_r', 'shin_r')
+SIDES = (('l', -1), ('r', 1))
+
+
+def make_shadow():
+    """A wolf of dark splinters. The skeletons of all enemies are in EnemyRig.cpp"""
+    n = 512
+    t = dict(size=n, extent=n, tile=True)
+    h, web = fbm(90, 1501, 5, **t), np.abs(noise(70, 1503, **t) + .5 * noise(30, 1505, **t))
+    smoke = np.exp(-web / .05) * smooth(-.1, .5, noise(180, 1507, **t))
+    save_rgb('shadow_hide_basecolor.png', np.array([.135, .11, .19]) * (1 + .45 * h + .15 * noise(4, 1509, **t))[..., None])
+    save_rgb('shadow_hide_normal.png', normal_map(h, 2.6))
+    save_rgb('shadow_hide_emissive.png', smoke[..., None] * np.array([.42, .10, .85]))
+    write_material('shadow_hide', {'roughness.factor': .6, 'uv.tileU': 1.2, 'uv.tileV': 1.2, 'emissive.enable': True, 'emissive.color': [1.0, 1.0, 1.0, 1.0],
+                                   'emissive.intensity': 2.2},
+                   {'baseColor': 'shadow_hide_basecolor.png', 'normal': 'shadow_hide_normal.png', 'emissive': 'shadow_hide_emissive.png'})
+    m = 'shadow_hide'
+    parts = {name: Shape(f'shadow_{name}') for name in PIECES}
+    s = parts['pelvis']
+    blob(s, m, (0, .02, -.03), (.29, .165, .185), 101, 90)
+    for k, (y, z, size, lean) in enumerate(((-.36, -.02, .17, -28), (-.58, -.14, .19, -32), (-.80, -.25, .14, -20))):    # The tail
+        blob(s, m, (0, y, z), (size, .075 - .012 * k, .075 - .008 * k), 103 + k, 90, lean)
+    spike(s, (0, -.88, -.28), (0, -1, -.25), .20, .035, 107)
+    s = parts['chest']
+    blob(s, m, (0, .02, -.05), (.30, .135, .155), 111, 90)
+    blob(s, m, (0, .33, -.05), (.31, .19, .245), 112, 90, 4)
+    blob(s, m, (0, .56, .10), (.24, .13, .165), 113, 90, -34)
+    for k, (y, z, long) in enumerate(((.62, .24, .26), (.46, .20, .30), (.28, .17, .30), (.08, .11, .24), (-.12, .09, .20))):    # The mane
+        for side in (-1, 0, 1):
+            spike(s, (side * .075, y - .03 * abs(side), z - .05 * abs(side)), (side * .55, -1.0, .75), long * (1 - .2 * abs(side)), .050, 115 + 3 * k + side, m)
+    for side in (-1, 1):
+        spike(s, (side * .10, .36, .15), (side * .7, -.8, .9), .24, .034, 131 + side)
+    spike(s, (0, .18, .15), (0, -.9, 1.0), .26, .036, 134)
+    s = parts['head']
+    blob(s, m, (0, .07, .02), (.16, .125, .12), 141, 90)
+    blob(s, m, (0, .25, -.025), (.15, .068, .058), 142, 90, 8)
+    blob(s, m, (0, .21, -.105), (.13, .050, .030), 143, 90, 14)
+    for side in (-1, 1):
+        spike(s, (side * .075, .02, .10), (side * .25, -.25, 1.0), .20, .045, 145, m)
+        spike(s, (side * .105, -.02, -.02), (side * .7, -1.0, .1), .20, .045, 147, m)    # Its cheeks
+        spike(s, (side * .066, .165, .048), (side * .45, .55, .12), .060, .024, 149)     # Its eyes
+        for k in range(3):
+            spike(s, (side * (.052 - .006 * k), .24 + .045 * k, -.055), (0, .1, -1), .042, .009, 151)
+    for side, k in SIDES:
+        s = parts[f'arm_{side}']
+        blob(s, m, (0, .0, -.13), (.080, .125, .23), 161 + k)
+        s = parts[f'fist_{side}']
+        blob(s, m, (0, 0, -.17), (.050, .062, .22), 164 + k)
+        blob(s, m, (0, .055, -.385), (.066, .11, .046), 167 + k)
+        spike(s, (0, -.05, -.05), (k * .2, -1, -.5), .15, .028, 170 + k, m)
+        s = parts[f'thigh_{side}']
+        blob(s, m, (0, .01, -.13), (.092, .175, .25), 173 + k)
+        s = parts[f'shin_{side}']
+        blob(s, m, (0, -.01, -.16), (.050, .068, .21), 176 + k)
+        blob(s, m, (0, .055, -.375), (.064, .11, .046), 179 + k)
+        spike(s, (0, -.06, -.04), (k * .2, -1, -.4), .16, .028, 182 + k, m)
+    for s in parts.values():
+        s.save()
+
+
+def make_thrower():
+    """Tall and thin, with one arm that is much too long"""
+    n = 512
+    t = dict(size=n, extent=n, tile=True)
+    h, web = fbm(130, 1601, 5, **t), np.abs(noise(110, 1603, **t) + .45 * noise(45, 1607, **t))
+    layers = np.sin((np.arange(n)[:, None] / n * 2 * pi) * 9 + 2.2 * noise(170, 1605, **t))
+    veins = np.exp(-web / .018) * smooth(0, .5, noise(190, 1609, **t))
+    save_rgb('thrower_stone_basecolor.png', (np.array([.47, .42, .39]) + .022 * layers[..., None]) * (1 + .30 * h)[..., None] * (1 - .55 * np.exp(-web / .05))[..., None])
+    save_rgb('thrower_stone_normal.png', normal_map(h + .05 * layers - .5 * np.exp(-web / .05), 2.2))
+    save_rgb('thrower_stone_emissive.png', veins[..., None] * np.array([.80, .16, .72]))
+    write_material('thrower_stone', {'roughness.factor': .86, 'uv.tileU': .9, 'uv.tileV': .9, 'emissive.enable': True, 'emissive.color': [1.0, 1.0, 1.0, 1.0],
+                                     'emissive.intensity': 3.2},
+                   {'baseColor': 'thrower_stone_basecolor.png', 'normal': 'thrower_stone_normal.png', 'emissive': 'thrower_stone_emissive.png'})
+    m = 'thrower_stone'
+    parts = {name: Shape(f'thrower_{name}') for name in PIECES}
+    s = parts['pelvis']
+    blob(s, m, (0, 0, .02), (.27, .20, .15), 201)
+    blob(s, m, (0, .10, -.12), (.12, .10, .20), 202)
+    s = parts['chest']
+    blob(s, m, (0, 0, .20), (.21, .17, .22), 203)
+    blob(s, m, (.03, -.09, .72), (.37, .24, .40), 204, 0, 5)
+    blob(s, m, (.02, .12, .62), (.20, .12, .24), 205)
+    blob(s, m, (.44, -.04, 1.06), (.30, .27, .23), 206, 0, 14)
+    blob(s, m, (-.40, -.02, 1.02), (.19, .19, .16), 207, 0, -12)
+    for k, (x, y, z, long) in enumerate(((.46, -.10, 1.18, .52), (.28, -.24, 1.02, .46), (.56, .04, 1.14, .30), (-.02, -.28, .84, .36), (.18, -.30, .74, .32))):
+        spike(s, (x, y, z), (x * .5, -.55, 1.0), long, .065, 208 + k)
+    spike(s, (0, .19, .66), (0, .4, 1), .24, .06, 214)
+    spike(s, (0, .19, .66), (0, .3, -1), .22, .06, 214)
+    s = parts['head']
+    blob(s, m, (0, .02, .14), (.15, .19, .21), 221)
+    blob(s, m, (0, .10, .32), (.12, .20, .07), 222, 0, 0)
+    blob(s, m, (0, .16, .02), (.09, .10, .11), 223)
+    spike(s, (0, .185, .20), (0, .5, .05), .09, .055, 224)    # One eye
+    for k in SIDES:
+        spike(s, (k[1] * .10, -.08, .24), (k[1] * .5, -1, .4), .24, .04, 225, m)
+    for side, k in SIDES:
+        big = 1.35 if k > 0 else .92
+        s = parts[f'arm_{side}']
+        blob(s, m, (0, 0, -.02), (.16 * big, .16 * big, .16), 231 + k)
+        blob(s, m, (0, 0, -.38), (.105 * big, .11 * big, .31), 234 + k)
+        s = parts[f'fist_{side}']
+        blob(s, m, (0, 0, -.26), (.115 * big, .12 * big, .33), 237 + k)
+        blob(s, m, (0, .02, -.64), (.13 * big, .12 * big, .15), 240 + k)
+        for f, x in enumerate((-.11, 0, .11)):    # Its fingers
+            blob(s, m, (x * big, .02 - .03 * (f == 1), -.82), (.042 * big, .05 * big, .14), 243 + 3 * f + k)
+        blob(s, m, (-k * .12 * big, .10, -.70), (.045 * big, .05 * big, .12), 253 + k)
+        if k > 0:
+            spike(s, (.13, -.06, -.16), (.8, -.5, .7), .34, .055, 256)
+            spike(s, (.13, -.04, -.36), (.8, -.5, .6), .26, .045, 257)
+        s = parts[f'thigh_{side}']
+        blob(s, m, (0, 0, -.19), (.13, .15, .28), 261 + k)
+        s = parts[f'shin_{side}']
+        blob(s, m, (0, .01, -.17), (.11, .12, .25), 264 + k)
+        blob(s, m, (0, .09, -.39), (.14, .23, .09), 267 + k)
+    for s in parts.values():
+        s.save()
+    s = Shape('thrower_rock')
+    blob(s, m, (0, 0, 0), (.29, .27, .25), 271)
+    s.save()
+
+
+def slab(s, material, center, right, up, half, depth, rim=.045):
+    """A cut stone plate with sloped edges. right, up: its directions, half: half sizes, it looks to right x up"""
+    center, right, up = (np.asarray(v, float) for v in (center, right, up))
+    right, up = right / np.linalg.norm(right), up / np.linalg.norm(up)
+    out = np.cross(right, up)
+    a, b = half
+    c = min(a, b) * .42
+    outline = [(-a + c, -b), (a - c, -b), (a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c)]
+    ring = lambda k, d: [center + right * x * k[0] + up * y * k[1] + out * d for x, y in outline]
+    low, high, top = ring((1, 1), 0), ring((1, 1), depth * .55), ring((1 - rim / a, 1 - rim / b), depth)
+    flat = lambda pts: [((p - center) @ right / (2 * a) + .5, .5 - (p - center) @ up / (2 * b)) for p in pts]
+    s.face(material, top, flat(top))
+    s.face(material, low[::-1], flat(low[::-1]))
+    for k in range(8):
+        j = (k + 1) % 8
+        s.face(material, [low[k], low[j], high[j], high[k]], flat([low[k], low[j], high[j], high[k]]))
+        s.face(material, [high[k], high[j], top[j], top[k]], flat([high[k], high[j], top[j], top[k]]))
+
+
+def make_armored():
+    """A heavy one behind stone plates with an old ornament. The plates are models of their own, because they break off"""
+    n = 512
+    t = dict(size=n, extent=n, tile=True)
+    h, web = fbm(120, 1701, 5, **t), np.abs(noise(100, 1703, **t) + .5 * noise(40, 1705, **t))
+    x, y = np.meshgrid((np.arange(n) + .5) / n * 2 - 1, (np.arange(n) + .5) / n * 2 - 1)
+    u, v = np.abs(x), np.abs(y)
+    line = lambda d, w: np.exp(-(d / w) ** 4)
+    # A border and four pairs of ram's horns around a diamond
+    mark = np.maximum(line(np.maximum(u, v) - .84, .022), line(u + v - .30, .024))
+    for cx, cy, turn in ((.30, .56, 1), (.56, .30, -1)):
+        a, d = np.arctan2(v - cy, u - cx) * turn, np.hypot(u - cx, v - cy)
+        mark = np.maximum(mark, line(d - (.10 + .045 * np.mod(a / pi + (0 if turn > 0 else .5), 2)), .020))
+    mark *= smooth(-.55, -.1, noise(60, 1707, **t))    # Worn off here and there
+    save_rgb('armor_plate_basecolor.png', (np.array([.30, .29, .33]) * (1 + .26 * h)[..., None] * (1 - .5 * np.exp(-web / .03))[..., None]) * (1 - mark[..., None]) + mark[..., None] * np.array([.78, .55, .22]))
+    save_rgb('armor_plate_normal.png', normal_map(h - .5 * np.exp(-web / .03) - .7 * mark, 2.0))
+    write_material('armor_plate', {'roughness.factor': .52, 'metallic.factor': .35}, {'baseColor': 'armor_plate_basecolor.png', 'normal': 'armor_plate_normal.png'})
+    m, p = 'shard_stone', 'armor_plate'
+    parts = {name: Shape(f'armored_{name}') for name in PIECES}
+    s = parts['pelvis']
+    blob(s, m, (0, 0, .02), (.44, .30, .19), 301)
+    slab(s, p, (0, .27, -.10), (-1, 0, 0), (0, .10, 1), (.19, .25), .09)
+    s = parts['chest']
+    blob(s, m, (0, -.03, .20), (.40, .29, .22), 303)
+    blob(s, m, (0, -.24, .66), (.66, .34, .44), 304)
+    for side in (-1, 1):
+        blob(s, m, (side * .42, .14, .76), (.33, .30, .30), 305 + side)
+        spike(s, (side * .30, -.44, .92), (side * .4, -.8, 1.0), .46, .08, 309 + side)
+        slab(s, p, (side * .27, .40, .62), (-1, -side * .30, 0), (0, -.16, 1), (.24, .32), .10)
+        slab(s, p, (side * .62, .02, 1.10), (0, side, 0), (-side * .80, 0, .60), (.30, .25), .10)    # On the shoulders
+    blob(s, m, (0, -.02, 1.0), (.34, .26, .14), 314)
+    spike(s, (0, -.50, .74), (0, -.9, .8), .50, .09, 316)
+    slab(s, p, (0, .33, .22), (-1, 0, 0), (0, .12, 1), (.26, .17), .09)
+    s = parts['head']
+    blob(s, m, (0, .03, .12), (.21, .21, .19), 321)
+    for side in (-1, 1):
+        spike(s, (side * .085, .215, .10), (side * .25, .3, .05), .09, .030, 322)
+    slab(s, p, (0, .10, .24), (-1, 0, 0), (0, -.62, .78), (.21, .17), .07)
+    slab(s, p, (0, .20, -.05), (-1, 0, 0), (0, .25, 1), (.15, .10), .06)
+    for side, k in SIDES:
+        s = parts[f'arm_{side}']
+        blob(s, m, (k * .03, 0, 0), (.28, .27, .25), 331 + k)
+        blob(s, m, (0, 0, -.33), (.19, .20, .27), 334 + k)
+        s = parts[f'fist_{side}']
+        blob(s, m, (0, 0, -.20), (.21, .21, .28), 337 + k)
+        blob(s, m, (0, .02, -.60), (.28, .27, .25), 340 + k, 20 * k)
+        # The shield on the back of the forearm looks forward when the arm is up
+        slab(s, p, (-k * .04, -.20, -.34), (1, 0, 0), (0, 0, 1), (.36, .52), .13)
+        s = parts[f'thigh_{side}']
+        blob(s, m, (0, 0, -.18), (.22, .22, .29), 343 + k)
+        slab(s, p, (k * .03, .19, -.18), (-1, 0, 0), (0, .10, 1), (.15, .20), .07)
+        s = parts[f'shin_{side}']
+        blob(s, m, (0, .01, -.16), (.19, .20, .25), 346 + k)
+        blob(s, m, (0, .10, -.38), (.22, .31, .10), 349 + k)
+        slab(s, p, (0, .18, -.14), (-1, 0, 0), (0, .05, 1), (.14, .19), .07)
+    for s in parts.values():
+        s.save()
+
+
+def make_drone():
+    """A machine of the consortium: four rotors around a flat hull, one red eye with a barrel"""
+    n = 512
+    t = dict(size=n, extent=n, tile=True)
+    grid = np.arange(n) / n
+    seam = np.minimum.reduce([np.abs(np.mod(grid * 3, 1) - .5)[None, :] + 0 * grid[:, None], np.abs(np.mod(grid * 2, 1) - .5)[:, None] + 0 * grid[None, :]])
+    seam = np.exp(-(seam / .018) ** 2)
+    h = fbm(60, 1801, 4, **t)
+    save_rgb('drone_metal_basecolor.png', np.array([.62, .65, .70]) * (1 + .10 * h + .04 * noise(3, 1803, **t))[..., None] * (1 - .7 * seam)[..., None])
+    save_rgb('drone_metal_normal.png', normal_map(.15 * h - seam, 1.4))
+    write_material('drone_metal', {'roughness.factor': .38, 'metallic.factor': .55, 'uv.tileU': 2.0, 'uv.tileV': 2.0},
+                   {'baseColor': 'drone_metal_basecolor.png', 'normal': 'drone_metal_normal.png'})
+    write_material('drone_light', {'baseColor.color': [.50, .05, .02, 1.0], 'roughness.factor': .3, 'emissive.enable': True, 'emissive.color': [1.0, .10, .03, 1.0],
+                                   'emissive.intensity': 5.5}, {})
+    m, g = 'drone_metal', 'drone_light'
+    parts = {name: Shape(f'drone_{name}') for name in PIECES}
+
+    def hull(s, material, outline, levels):
+        """levels: height and scale of the outline"""
+        rings = [[np.array([x * k, y * k, z]) for x, y in outline] for z, k in levels]
+        s.face(material, rings[-1])
+        s.face(material, rings[0][::-1])
+        for low, high in zip(rings, rings[1:]):
+            for k in range(len(outline)):
+                j = (k + 1) % len(outline)
+                s.face(material, [low[k], low[j], high[j], high[k]])
+
+    s = parts['pelvis']
+    body = [(-.16, -.44), (.16, -.44), (.27, -.16), (.23, .22), (.11, .42), (-.11, .42), (-.23, .22), (-.27, -.16)]
+    hull(s, m, body, ((-.13, .62), (-.07, .96), (.05, 1), (.10, .86)))
+    s.box(m, (0, -.46, .0), (.10, .16, .08), solid=False)
+    for side in (-1, 1):
+        s.box(g, (side * .09, -.455, .01), (.05, .03, .03), solid=False)
+        s.box(m, (side * .15, .0, -.20), (.03, .46, .03), solid=False)    # It stands on them
+        for y in (-.15, .15):
+            s.box(m, (side * .15, y, -.15), (.02, .03, .10), solid=False)
+    s = parts['chest']
+    hull(s, m, [(x * .74, y * .80 - .03) for x, y in body], ((-.02, 1), (.06, .82), (.09, .52)))
+    s.box(g, (0, .02, .092), (.035, .26, .012), solid=False)
+    spike(s, (0, -.26, .05), (0, -.8, 1), .26, .022, 401, m)
+    s = parts['head']
+    ball = [(.115 * cos(2 * pi * k / 10), .115 * sin(2 * pi * k / 10)) for k in range(10)]
+    hull(s, m, ball, ((-.10, .45), (-.06, .86), (.0, 1), (.06, .86), (.09, .5)))
+    s.box(g, (0, .108, .012), (.10, .035, .055), solid=False)
+    s.box(m, (0, .20, -.065), (.05, .34, .05), solid=False)
+    s.box(m, (0, .36, -.065), (.075, .08, .075), solid=False)
+    s.box(g, (0, .402, -.065), (.035, .012, .035), solid=False)
+    for name, front in (('arm', 1), ('thigh', -1)):
+        rotor = 'fist' if name == 'arm' else 'shin'
+        for side, k in SIDES:
+            s = parts[f'{name}_{side}']
+            end = np.array([k * .42, front * .34, .10])
+            long, angle = hypot(end[0], end[1]), degrees(atan2(end[1], end[0]))
+            s.box(m, end / 2 - [0, 0, .035], (long + .06, .075, .045), angle, -degrees(atan2(end[2], long)), solid=False)
+            hull(s, m, [(end[0] + .055 * cos(2 * pi * q / 8), end[1] + .055 * sin(2 * pi * q / 8)) for q in range(8)], ((-.02, 1), (end[2] - .015, 1)))
+            for q in range(12):    # The ring around the rotor
+                a = 2 * pi * (q + .5) / 12
+                s.box(m, end + [.30 * cos(a), .30 * sin(a), .0], (.026, .158, .055), degrees(a), solid=False)
+            s.box(m, end - [0, 0, .035], (.60, .022, .016), angle, solid=False)
+            tip = end + .315 * np.array([cos(radians(angle)), sin(radians(angle)), 0])
+            s.box(g, tip, (.014, .06, .03), angle, solid=False)
+            s = parts[f'{rotor}_{side}']
+            hull(s, m, [(.035 * cos(2 * pi * q / 8), .035 * sin(2 * pi * q / 8)) for q in range(8)], ((-.02, 1), (.03, .7)))
+            for q in range(3):
+                a = 2 * pi * q / 3
+                s.box(m, (.15 * cos(a), .15 * sin(a), .008), (.25, .040, .008), degrees(a), solid=False)
+    for s in parts.values():
+        s.save()
+
+
 def solids(level):
     """All the boxes of the level that something can bump into: middle, axes, half sizes"""
     found = []
@@ -1927,8 +2196,14 @@ def solids(level):
     return np.array(found)
 
 
-# x, y on the map, the way it looks
-SHARDS = [(248, 366, 90), (352, 384, 90), (432, 384, 60), (515, 408, 120), (628, 466, 60), (650, 632, 90), (744, 684, 100), (826, 1022, -60), (768, 1014, -80), (700, 1024, -90), (628, 1046, -90)]
+# EnemyKind, MaxHealth, height and radius of the body, and for each one: x, y on the map, the way it looks. Up to eight should wake up at once.
+ENEMIES = {
+    'Shard': (0, 110, 2.2, .6, [(248, 366, 90), (352, 384, 90), (432, 384, 60), (515, 408, 120), (628, 466, 60), (650, 632, 90), (744, 684, 100), (826, 1022, -60),
+                                (768, 1014, -80), (700, 1024, -90), (628, 1046, -90)]),
+    'Shadow': (1, 42, 1.2, .5, [(772, 716, 110), (780, 708, 120), (778, 726, 100), (884, 902, 20), (893, 896, 0), (902, 898, -10), (890, 909, 10)]),
+    'Thrower': (2, 75, 2.2, .55, [(458, 366, 70), (756, 664, 80), (926, 944, 30)]),
+    'Armored': (3, 130, 2.3, .75, [(896, 958, 0), (664, 1004, -90), (662, 1062, -90)]),
+    'Drone': (4, 55, 0, .5, [(252, 996, -30), (292, 1000, 30), (258, 1026, -40), (288, 1028, 40)])}
 
 
 def place_enemies(level):
@@ -1940,18 +2215,22 @@ def place_enemies(level):
         dx, dy, c, s = x - near[:, 0], y - near[:, 1], np.cos(near[:, 2]), np.sin(near[:, 2])
         return np.hypot(np.maximum(np.abs(dx * c + dy * s) - near[:, 3], 0), np.maximum(np.abs(-dx * s + dy * c) - near[:, 4], 0)).min()
 
-    for k, (x, y, angle) in enumerate(SHARDS):
-        spot = at(x, y)
-        tries = [spot + r * np.array([cos(a), sin(a)]) for r in np.arange(0, 12, .5) for a in np.linspace(0, 2 * pi, 12, endpoint=False)]
-        spot = next(p for p in tries if room(*p) > 1.9)
-        level.add(f'Shard {k + 1}', [
-            wrap({'$type': 'NetBindComponent'}), wrap({'$type': 'Multiplayer::NetworkTransformComponent'}),
-            wrap({'$type': 'MultiplayerSample::NetworkHealthComponent', 'MaxHealth': 110.0}), wrap({'$type': 'MultiplayerSample::EnemyComponent', 'Kind': 0}),
-            ('EditorColliderComponent', {'ColliderConfiguration': {'Position': [0.0, 0.0, 1.1], 'MaterialSlots': {'Slots': [{'Name': 'Entire object'}]}},
-                                         'ShapeConfiguration': {'ShapeType': 2, 'Capsule': {'Height': 2.2, 'Radius': 0.6}},
-                                         'DebugDrawSettings': {'LocallyEnabled': False}}),
-            ('EditorRigidBodyComponent', {'Configuration': {'entityId': '', 'Gravity Enabled': False, 'Kinematic': True, 'Compute Mass': False, 'Mass': 400.0}})],
-            (*spot, surface(*spot) + .02), (0, 0, angle))
+    for name, (kind, health, height, radius, places) in ENEMIES.items():
+        # A capsule stands on the ground, a ball is the body of something that flies
+        shape = {'ShapeType': 2, 'Capsule': {'Height': height, 'Radius': radius}} if height else {'ShapeType': 0, 'Sphere': {'Radius': radius}}
+        for k, (x, y, angle) in enumerate(places):
+            spot = at(x, y)
+            tries = [spot + r * np.array([cos(a), sin(a)]) for r in np.arange(0, 12, .5) for a in np.linspace(0, 2 * pi, 12, endpoint=False)]
+            found = next(p for p in tries if room(*p) > 1.9)
+            if hypot(*(found - spot)) > 5:
+                print(f'{name} {k + 1} moved by {hypot(*(found - spot)):.1f} m')
+            level.add(f'{name} {k + 1}', [
+                wrap({'$type': 'NetBindComponent'}), wrap({'$type': 'Multiplayer::NetworkTransformComponent'}),
+                wrap({'$type': 'MultiplayerSample::NetworkHealthComponent', 'MaxHealth': float(health)}), wrap({'$type': 'MultiplayerSample::EnemyComponent', 'Kind': kind}),
+                ('EditorColliderComponent', {'ColliderConfiguration': {'Position': [0.0, 0.0, height / 2 or .3], 'MaterialSlots': {'Slots': [{'Name': 'Entire object'}]}},
+                                             'ShapeConfiguration': shape, 'DebugDrawSettings': {'LocallyEnabled': False}}),
+                ('EditorRigidBodyComponent', {'Configuration': {'entityId': '', 'Gravity Enabled': False, 'Kinematic': True, 'Compute Mass': False, 'Mass': 400.0}})],
+                (*found, surface(*found) + .02), (0, 0, angle))
 
 
 def light(level, name, position, color, candela, reach):
@@ -2300,6 +2579,10 @@ if __name__ == '__main__':
     make_banner()
     make_crystal()
     make_shard()
+    make_shadow()
+    make_thrower()
+    make_armored()
+    make_drone()
     write_material('road_top', {'roughness.factor': 0.85, 'uv.tileU': 1 / 6, 'uv.tileV': 1 / 6}, {'baseColor': 'road_basecolor.png', 'normal': 'road_normal.png'})
     make_level()
     unique = sorted({json.dumps(r) for r in REFERENCES})

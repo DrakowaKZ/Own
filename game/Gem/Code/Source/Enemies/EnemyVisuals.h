@@ -25,23 +25,45 @@ namespace MultiplayerSample
         void Activate(AZ::EntityId enemyId, const EnemyDef& def);
         void Deactivate();
 
-        //! health: from 0 to 1. Call it once in every frame.
-        void Update(EnemyState state, uint8_t stateCount, uint8_t attack, float health, float deltaTime);
+        //! health, armor: from 0 to 1. Call it once in every frame.
+        void Update(EnemyState state, uint8_t stateCount, uint8_t attack, float health, float armor, float deltaTime);
+
+        void PlayShot(uint8_t attack, uint16_t shotId, const AZ::Vector3& origin, const AZ::Vector3& target);
+        void PlayShotImpact(uint8_t attack, uint16_t shotId, const AZ::Vector3& position);
 
     private:
         using MeshHandle = AZ::Render::MeshFeatureProcessorInterface::MeshHandle;
         using LightHandle = AZ::Render::PointLightFeatureProcessorInterface::LightHandle;
 
+        enum class PieceKind : uint8_t
+        {
+            Body,
+            Glow, //!< Goes out together with the enemy
+            Plate //!< Breaks off with the armor
+        };
+
         struct Piece
         {
             BodyPart m_part;
-            bool m_isCrystal; //!< Goes out together with the enemy
+            PieceKind m_kind;
             MeshHandle m_mesh;
+        };
+
+        //! A rock in the hand or in the air
+        struct Rock
+        {
+            MeshHandle m_mesh;
+            bool m_isFlying = false;
+            uint16_t m_shotId = 0;
+            AZ::Vector3 m_position = AZ::Vector3::CreateZero();
+            AZ::Vector3 m_velocity = AZ::Vector3::CreateZero();
+            float m_secondsLeft = 0.0f;
         };
 
         void OnStateChanged(EnemyState state);
         void UpdateBody(EnemyState state, uint8_t attack, float deltaTime);
         void DrawBody(const AZ::Transform& place, const BodyTransforms& body, float light, float sink);
+        void DrawRock(const AZ::Transform& place, const BodyTransforms& body, EnemyState state, uint8_t attack, float deltaTime);
         void DrawHealth(const AZ::Vector3& head, bool visible, float health);
         void PlaceBar(MeshHandle& bar, const AZ::Transform& place, const AZ::Vector3& size);
 
@@ -74,5 +96,10 @@ namespace MultiplayerSample
         float m_flinch = 0.0f;      //!< How far the last hit still bends the body
         float m_flinchSpeed = 0.0f;
         BodyPose m_lastPose;
+
+        Rock m_rock;
+        float m_armor = 0.0f;
+        float m_guard = 0.0f;       //!< How much it covers itself, follows the armor
+        float m_spin = 0.0f;        //!< Degrees of the rotors
     };
 }
