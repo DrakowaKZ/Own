@@ -87,6 +87,26 @@ namespace MultiplayerSample
         return m_canvas.IsValid();
     }
 
+    void HudCanvas::SetOrder(int order)
+    {
+        UiCanvasBus::Event(m_canvas, &UiCanvasBus::Events::SetDrawOrder, order);
+        UiCanvasBus::Event(m_canvas, &UiCanvasBus::Events::SetKeepLoadedOnLevelUnload, true);
+    }
+
+    AZ::Vector2 HudCanvas::GetSize() const
+    {
+        AZ::Vector2 size(1920.0f, 1080.0f);
+        UiCanvasBus::EventResult(size, m_canvas, &UiCanvasBus::Events::GetCanvasSize);
+        return size;
+    }
+
+    bool HudCanvas::SetPicture(AZ::EntityId image, const char* path)
+    {
+        bool isFound = false;
+        UiImageBus::EventResult(isFound, image, &UiImageBus::Events::SetSpritePathnameIfExists, AZStd::string(path));
+        return isFound;
+    }
+
     void HudCanvas::Place(AZ::EntityId element, float left, float top, float right, float bottom)
     {
         UiTransform2dBus::Event(element, &UiTransform2dBus::Events::SetOffsets, UiTransform2dInterface::Offsets(left, top, right, bottom));
