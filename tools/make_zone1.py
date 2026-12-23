@@ -4,7 +4,7 @@ The world is 1024 x 1024 m, X to the east, Y to the north, the origin is in the 
 1 pixel for 1 m; at() turns a point of that map into a point of the world. All the randomness is seeded: the same script
 always gives the same files."""
 import binascii, hashlib, json, struct, sys, uuid
-from math import atan2, ceil, cos, degrees, hypot, pi, radians, sin
+from math import atan2, ceil, cos, degrees, hypot, pi, radians, sin, sqrt
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
@@ -340,14 +340,15 @@ def make_building_materials():
     save_rgb('concrete_normal.png', normal_map(0.5 * h + 0.06 * pores, 2))
     write_material('concrete', {'roughness.factor': 0.9, 'uv.tileU': 0.25, 'uv.tileV': 0.25},
                    {'baseColor': 'concrete_basecolor.png', 'normal': 'concrete_normal.png'})
-    write_material('stone', {'roughness.factor': 0.95, 'baseColor.color': [.62, .58, .54, 1.0], 'uv.tileU': 0.3, 'uv.tileV': 0.3},
+    write_material('stone', {'roughness.factor': 0.95, 'baseColor.color': [1.0, .95, .88, 1.0], 'uv.tileU': 0.3, 'uv.tileV': 0.3},
                    {'baseColor': 'concrete_basecolor.png', 'normal': 'rock_normal.png'})
     write_material('roof_snow', {'roughness.factor': 0.75, 'uv.tileU': 0.2, 'uv.tileV': 0.2},
                    {'baseColor': 'snow_basecolor.png', 'normal': 'snow_normal.png'})
     for name, color, metal, rough in (
             ('steel', [.10, .11, .13], 0.9, 0.45), ('rust', [.33, .13, .07], 0.3, 0.8), ('container_blue', [.06, .17, .30], 0.2, 0.6),
             ('container_red', [.38, .07, .05], 0.2, 0.6), ('panel_white', [.80, .82, .85], 0.1, 0.35), ('wood', [.26, .15, .08], 0.0, 0.8),
-            ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('bark', [.17, .13, .11], 0.0, 0.95),
+            ('felt', [.80, .76, .68], 0.0, 1.0), ('felt_red', [.45, .08, .06], 0.0, 1.0), ('gold', [.85, .57, .16], 1.0, 0.3), ('bark', [.17, .13, .11], 0.0, 0.95), ('straw', [.70, .56, .31], 0.0, 0.95),
+            ('straw_dark', [.48, .36, .19], 0.0, 0.95),
             ('birch', [.70, .68, .64], 0.0, 0.85), ('car_paint', [.22, .27, .32], 0.3, 0.5), ('car_red', [.33, .06, .05], 0.3, 0.5), ('glass', [.04, .06, .08], 0.0, 0.15),
             ('play_yellow', [.75, .48, .06], 0.0, 0.6), ('play_blue', [.07, .25, .50], 0.0, 0.6),
             ('far_town', [.34, .40, .50], 0.0, 1.0), ('far_ground', [.62, .62, .58], 0.0, 1.0)):
@@ -364,7 +365,8 @@ class Shape:
     def __init__(self, name):
         self.name, self.meshes, self.colliders = name, {}, []
 
-    def face(self, material, points, uv=None):
+    def face(self, material, points, uv=None, light=None):
+        """light: a normal for the light instead of the real one"""
         p = np.asarray(points, float)
         n = np.cross(p[1] - p[0], p[2] - p[0])
         n /= np.linalg.norm(n)
@@ -373,6 +375,8 @@ class Shape:
             side /= np.linalg.norm(side)
             up = np.cross(n, side)
             uv = np.stack([p @ side, -(p @ up)], 1)
+        if light is not None:
+            n = np.asarray(light, float)
         v = self.meshes.setdefault(material, ([], []))
         first = len(v[0])
         v[0].extend((*a, *n, *b) for a, b in zip(p, np.asarray(uv, float)))
@@ -722,6 +726,137 @@ def furnish_the_yards(level, on_ground, houses):
             taken.append((*p, 5))
 
 
+def grass_patch(k):
+    """Tall dry grass, about 7 m across. A blade is two triangles, seen from both sides"""
+    s, rng = Shape(f'grass_{k}'), np.random.default_rng(800 + k)
+    for _ in range(230):
+        r, a = 3.6 * rng.uniform() ** .6, rng.uniform(0, 2 * pi)
+        root, turn, h = np.array([r * cos(a), r * sin(a), -.05]), rng.uniform(0, pi), rng.uniform(.35, .95) * (1.15 - r / 6)
+        side = np.array([cos(turn), sin(turn), 0]) * .028
+        tip = root + np.array([rng.normal(.18, .12), rng.normal(.12, .12), 1.0]) * h
+        color = 'straw' if rng.uniform() < .7 else 'straw_dark'
+        s.face(color, [root - side, root + side, tip], light=(0, 0, 1))
+        s.face(color, [root + side, root - side, tip], light=(0, 0, 1))
+    return s
+
+
+def reeds():
+    s, rng = Shape('reeds'), np.random.default_rng(821)
+    for _ in range(90):
+        r, a = 2.6 * rng.uniform() ** .5, rng.uniform(0, 2 * pi)
+        x, y, h = r * cos(a), .55 * r * sin(a), rng.uniform(1.3, 2.4)
+        lean = rng.uniform(-9, 9)
+        s.box('straw', (x, y, h / 2 - .1), (.025, .025, h), degrees(a), lean, solid=False, skip='bt')
+        if rng.uniform() < .5:
+            top = h * np.array([sin(radians(lean)) * cos(a), sin(radians(lean)) * sin(a), cos(radians(lean))]) * .5
+            s.box('bark', (x + top[0], y + top[1], h / 2 - .1 + top[2]), (.06, .06, .22), degrees(a), lean, solid=False)
+    return s
+
+
+def boulder(k):
+    s, rng = Shape(f'boulder_{k}'), np.random.default_rng(840 + k)
+    size = np.array([(1.5, 1.1, .9), (2.4, 1.7, 1.5), (.8, .7, .5)][k])
+    rows, n = [-.5, 0, .45, .8, 1.0], 9
+    rings = [[np.array([size[0] * sqrt(1 - z * abs(z)) * cos(2 * pi * j / n) if z < 1 else 0, size[1] * sqrt(1 - z * abs(z)) * sin(2 * pi * j / n) if z < 1 else 0,
+                        size[2] * z]) * (rng.uniform(.82, 1.12) if z < 1 else 1) for j in range(n)] for z in rows]
+    for low, high in zip(rings, rings[1:]):
+        for j in range(n):
+            i = (j + 1) % n
+            s.face('stone', [low[j], low[i], high[i]])
+            if np.linalg.norm(high[i] - high[j]) > 1e-6:
+                s.face('stone', [low[j], high[i], high[j]])
+    s.collide((0, 0, size[2] * .3), (size[0] * 1.5, size[1] * 1.5, size[2] * 1.2))
+    return s
+
+
+def pylon():
+    """A wooden pole of an old power line; its wires go 40 m along X"""
+    s = Shape('pylon')
+    s.box('wood', (0, 0, 3.8), (.24, .24, 8.6))
+    s.box('wood', (0, 0, 7.3), (.12, 2.2, .14), solid=False)
+    for y in (-.95, 0, .95):
+        s.box('panel_white', (0, y, 7.46 + .5 * (y == 0)), (.1, .1, .18), solid=False)
+        for k in range(8):    # The wires hang down between the poles
+            u = [(k + j) / 8 for j in (0, 1)]
+            (x0, z0), (x1, z1) = [(40 * a, 7.5 + .5 * (y == 0) - 4 * 1.1 * a * (1 - a)) for a in u]
+            s.box('steel', ((x0 + x1) / 2, y, (z0 + z1) / 2), (hypot(x1 - x0, z1 - z0), .03, .03), 0, -degrees(atan2(z1 - z0, x1 - x0)), solid=False)
+    return s
+
+
+def garage_row():
+    """Six garages of an old cooperative"""
+    s = Shape('garages')
+    s.box('concrete', (0, 0, 1.2), (21.6, 6, 2.9))
+    s.box('roof_snow', (0, 0, 2.75), (21.8, 6.2, .24), solid=False, skip='b')
+    for k in range(6):
+        x = -9 + 3.6 * k
+        s.box(('rust', 'container_blue', 'steel')[k * 5 % 3], (x, -3.03, 1.15), (2.7, .1, 2.3), solid=False)
+        s.box('steel', (x, -3.1, 1.15), (.05, .06, 2.3), solid=False)
+    return s
+
+
+def furnish_the_land(level, on_ground):
+    """Groves, bushes of dry grass, reeds, stones and a power line fill the ground between the places"""
+    rng = np.random.default_rng(91)
+    trees, stones, patches, reed = [bare_tree(k) for k in range(3)], [boulder(k) for k in range(3)], [grass_patch(k) for k in range(3)], reeds()
+    ways = [line[::2] for line in (STREET, STORY, STEPPE_ROAD, POST_PATH)]
+    from_way = lambda p: min(np.hypot(line[:, 0] - p[0], line[:, 1] - p[1]).min() for line in ways)
+    from_river = lambda p: np.hypot(RIVER[:, 0] - p[0], RIVER[:, 1] - p[1]).min()
+    places = [(*OUTPOST, 32), (*YURTS, 30), (*CIRCLE, 26), (*RIFT, 56), (*POST, 34), (*BREAK, 24), (*BRIDGE, 26)]
+    in_place = lambda p, more=0: any(hypot(p[0] - x, p[1] - y) < r + more for x, y, r in places)
+    under_viaduct = lambda p: abs(p[1] - at(0, 440)[1]) < 10
+    snowy = lambda p: MASKS['snow'][int(np.clip(512 - round(p[1]), 0, SIZE - 1)), int(np.clip(round(p[0]) + 512, 0, SIZE - 1))] > .5
+    inside = lambda p: max(abs(p[0]), abs(p[1])) < 495
+
+    # Garages and the power line between the houses and the outpost
+    row = garage_row()
+    for k, (x, y, a) in enumerate(((250, 402, 180), (276, 402, 180), (250, 418, 0), (276, 418, 0), (640, 330, 90))):
+        place(level, row, on_ground(*at(x, y)), a, f'garages_{k + 1}')
+        places.append((*at(x, y), 13))
+    pole, start, end = pylon(), at(110, 505), at(520, 625)
+    way = (end - start) / hypot(*(end - start))
+    for k in range(11):
+        p = start + 40 * k * way
+        if from_way(p) > 4 and not in_place(p):
+            place(level, pole, on_ground(*p), degrees(atan2(way[1], way[0])), f'pylon_{k + 1}')
+
+    groves = [at(*p) for p in ((180, 480), (300, 500), (420, 480), (430, 560), (330, 610), (190, 600), (110, 700), (250, 720), (400, 690), (660, 540), (740, 500), (800, 400),
+                               (900, 330), (700, 330), (800, 250), (960, 260), (640, 600), (480, 640), (920, 620), (1010, 560), (430, 900), (180, 860), (780, 800), (1000, 800))]
+    trees_done, taken = 0, []
+    for g in groves:
+        for _ in range(int(rng.integers(5, 10))):
+            p = g + rng.normal(0, 13, 2)
+            if inside(p) and from_way(p) > 6 and from_river(p) > 26 and not in_place(p) and not under_viaduct(p) and all(hypot(*(p - q)) > 4 for q in taken):
+                trees_done += 1
+                taken.append(p)
+                place(level, trees[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'grove_tree_{trees_done}')
+
+    stone = 0
+    for k in range(2000):
+        p = np.array(rng.uniform(-490, 490, 2))
+        if stone < 70 and p[1] < at(0, 450)[1] and 4.5 < from_way(p) < 70 and from_river(p) > 24 and not in_place(p, -8 if k % 3 == 0 else 0):
+            stone += 1
+            place(level, stones[int(rng.choice(3, p=(.4, .2, .4)))], on_ground(*p), rng.uniform(0, 360), f'boulder_{stone}')
+
+    grass = 0
+    for _ in range(6000):
+        p = np.array(rng.uniform(-490, 490, 2))
+        near = from_way(p)
+        if grass < 260 and 4.6 < near < 75 and from_river(p) > 24 and not in_place(p, -10) and not under_viaduct(p) and p[1] < at(0, 370)[1]:
+            if snowy(p) and rng.uniform() > .3 or near > 35 and rng.uniform() > .5:
+                continue
+            grass += 1
+            place(level, patches[int(rng.integers(3))], on_ground(*p), rng.uniform(0, 360), f'grass_{grass}')
+
+    for k in range(6, len(RIVER) - 6, 3):
+        way = RIVER[k + 3] - RIVER[k - 3]
+        way /= hypot(*way)
+        for side in (-1, 1):
+            p = RIVER[k] + side * rng.uniform(20.5, 23) * np.array([-way[1], way[0]])
+            if rng.uniform() < .55 and inside(p) and from_way(p) > 6 and hypot(*(p - BRIDGE)) > 14:
+                place(level, reed, on_ground(*p), degrees(atan2(way[1], way[0])) + rng.uniform(-15, 15), f'reeds_{k}_{side}')
+
+
 def outpost():
     s, rng = Shape('outpost'), np.random.default_rng(5)
     for x, y, a, color, up in ((-22, 8, 90, 'container_blue', 0), (-22, -8, 90, 'container_red', 0), (-22, 0, 90, 'container_blue', 2.6), (4, 21, 8, 'container_red', 0),
@@ -996,6 +1131,7 @@ def make_level():
             place(level, rubble('rubble_house', 18, 6, 2.6, 21), on_ground(*spot), 40 * k, f'rubble_{k + 1}')
 
     furnish_the_yards(level, on_ground, houses)
+    furnish_the_land(level, on_ground)
 
     top = 4.6 + 9
     place(level, viaduct('viaduct_west', 522, (1,)), (*at(88, 440), top))
