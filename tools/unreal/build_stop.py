@@ -1,5 +1,5 @@
 """Builds the bus stop inside Unreal Engine 5.9 from the files of export_scene.py. Runs in the editor's Python:
-UnrealEditor-Cmd.exe StopTrial.uproject -run=pythonscript -script="build_stop.py <folder with scene.json> [steps]"
+UnrealEditor-Cmd.exe StopTrial.uproject -ExecutePythonScript="build_stop.py <folder with scene.json> [steps]" -unattended -nosplash
 steps: textures,materials,meshes,level (all by default). The last lines of the log say BUILD OK or list the problems."""
 import json, sys
 from pathlib import Path
@@ -169,6 +169,33 @@ def master(name, mode):
     return g.done()
 
 
+def scan_master(name, leaf):
+    """A scan with its own pictures and snow on everything that looks to the sky"""
+    g = Graph(name, two_sided=leaf)
+    if leaf:
+        g.material.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    uv = g.node('TextureCoordinate')
+    normal = g.sample('Normal', 'plain_normal.png', 'normal', uv)
+    arm = g.sample('Arm', 'plain_mask.png', 'mask', uv)
+    picture = g.sample('BaseColor', 'plain_white.png', 'color', uv)
+    base = g.times(g.node('Desaturation', {'': picture, 'Fraction': g.number('Grey', 0)}), g.color('Tint', (1, 1, 1)))
+    up = lambda vector: g.node('ComponentMask', {'': vector}, r=False, g=False, b=True, a=False)
+    fine = g.node('Transform', {'': normal}, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT,
+                  transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    noise = g.node('Noise', {'Position': g.node('WorldPosition')}, scale=.018, levels=2, output_min=-.3, output_max=.3, turbulence=False,
+                   noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX)
+    look = g.plus(g.mix(up(fine), up(g.node('VertexNormalWS')), g.node('Constant', r=.5)), noise)
+    snow = g.times(g.node('SmoothStep', {'Min': g.number('Low', .4), 'Max': g.number('High', .7), 'Value': look}), g.number('Snow', .9))
+    color_ = g.mix(base, g.color('SnowColor', (.80, .84, .92)), snow)
+    g.out(P.MP_BASE_COLOR, color_)
+    g.out(P.MP_NORMAL, g.mix(normal, g.node('Constant3Vector', constant=color((0, 0, 1))), g.times(snow, g.node('Constant', r=.6))))
+    g.out(P.MP_ROUGHNESS, g.mix((arm, 'G'), g.node('Constant', r=.68), snow))
+    g.out(P.MP_METALLIC, g.times(g.times((arm, 'B'), g.number('Metallic', 0)), g.node('OneMinus', {'': snow})))
+    if leaf:
+        g.out(P.MP_SUBSURFACE_COLOR, g.times(color_, g.number('Through', .35)))
+    return g.done()
+
+
 def ground_material():
     """Six surfaces mixed by the masks of the map, the big color map shows through"""
     g = Graph('M_ground')
@@ -194,11 +221,21 @@ def ground_material():
 
 def make_materials():
     masters = {mode: master(f'M_{mode}', mode) for mode in ('opaque', 'masked', 'blend', 'unlit')}
+    masters.update({mode: scan_master(f'M_{mode}', mode == 'leaf') for mode in ('scan', 'leaf')})
     ground_material()
     for name, m in S['materials'].items():
         i = fresh(f'MI_{name}', f'{ROOT}/Materials', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         edit.set_material_instance_parent(i, masters[m['mode']])
         number = lambda key, value: edit.set_material_instance_scalar_parameter_value(i, key, float(value))
+        if m['mode'] in ('scan', 'leaf'):
+            for key, value in (('Grey', 1 - m['saturation']), ('Snow', m['snow']), ('Low', m['low']), ('High', m['high']), ('Metallic', m['metallic'])):
+                number(key, value)
+            edit.set_material_instance_vector_parameter_value(i, 'Tint', color(m['tint']))
+            for key, pin in (('baseColor', 'BaseColor'), ('normal', 'Normal'), ('arm', 'Arm')):
+                edit.set_material_instance_texture_parameter_value(i, pin, texture(m['textures'][key]))
+            edit.update_material_instance(i)
+            assets.save_loaded_asset(i, False)
+            continue
         for key, value in (('TileU', m['tile'][0]), ('TileV', m['tile'][1]), ('Roughness', m['roughness']), ('Metallic', m['metallic']),
                            ('Specular', m['specular']), ('Clear', m['opacity'])):
             number(key, value)
@@ -213,7 +250,7 @@ def make_materials():
             i.set_editor_property('base_property_overrides', o)
         edit.update_material_instance(i)
         assets.save_loaded_asset(i, False)
-    say('materials', len(S['materials']) + 5)
+    say('materials', len(S['materials']) + 7)
 
 
 # ---------------------------------------------------------------- Models
@@ -300,6 +337,8 @@ def make_level():
         a.set_folder_path('Sky' if o['mesh'].startswith('sky') else 'Ground' if o['mesh'].startswith('ground') else 'Town')
         if not S['meshes'][o['mesh']]['shadows']:
             set_all(c, cast_shadow=False)
+        if o['mesh'].startswith(('fir', 'bare', 'bush', 'grass', 'feather', 'reeds')):    # The hero walks through the twigs
+            c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         if o['mesh'].startswith('sky'):    # Its light comes through the sky light
             set_all(c, cast_shadow=False, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False)
             c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
@@ -338,6 +377,7 @@ def make_level():
     look(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_min_brightness=-.26, auto_exposure_max_brightness=-.26, auto_exposure_bias=0.0,
          bloom_intensity=.5, vignette_intensity=.3, motion_blur_amount=0.0, film_grain_intensity=0.0,
          dynamic_global_illumination_method=unreal.DynamicGlobalIlluminationMethod.LUMEN, reflection_method=unreal.ReflectionMethod.LUMEN,
+         lumen_scene_lighting_quality=2.0, lumen_scene_detail=2.0, lumen_final_gather_quality=2.0, lumen_reflection_quality=2.0,
          color_saturation=unreal.Vector4(1.08, 1.08, 1.08, 1.0), color_contrast=unreal.Vector4(1.05, 1.05, 1.05, 1.0))
     mood.set_editor_property('settings', looks)
 

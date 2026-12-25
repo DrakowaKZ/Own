@@ -1,4 +1,5 @@
-"""Turns the O3DE level of zone 1 into files for Unreal: python export_scene.py <game folder> <output folder>
+"""Turns the O3DE level of zone 1 into files for Unreal: python export_scene.py <game folder> <output folder> [--dense <cache folder> [2k|4k|8k]]
+--dense: scans, rocks and firs at full detail from Poly Haven (about 0.4 GB is downloaded once) instead of the light ones of the game.
 O3DE: meters, right-handed, Z up. The models are written as real glTF (Y up); Unreal then shows (x, -y, z) * 100.
 scene.json holds places and materials, already in Unreal's axes and centimeters."""
 import json, shutil, struct, sys
@@ -7,10 +8,19 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-GAME, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+GAME, OUT, MORE = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3:]
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / 'scans')]
 sys.argv = ['make_zone1.py', str(GAME)]
 import make_zone1 as z
+
+DENSE, TWINS = None, {}
+if MORE:
+    assert MORE[0] == '--dense' and len(MORE) in (2, 3), __doc__
+    cache = Path(MORE[1]).resolve()
+    sys.argv = ['bake.py', str(cache), str(GAME)]
+    import bake, dense
+    DENSE = dense.Dense(cache, MORE[2] if len(MORE) > 2 else '4k', bake)
+    TWINS = dense.models(DENSE, z.art, z)
 
 SKIP = ('shard', 'shadow_', 'thrower', 'armored', 'drone', 'snowflakes')    # Enemies and falling snow are not part of the trial
 FINE = 64.0      # Around the stop the ground has points every 20 cm
@@ -130,10 +140,14 @@ def mesh_of(parts):
     if key not in shapes:
         shapes[key] = []
         name = files[key[0][0]].stem.removesuffix('_' + key[0][1])
-        for _, m in key:
-            MATERIALS.setdefault(m, material(m))
+        if name in TWINS:
+            every = [(m, v[:, :3], v[:, 3:6], v[:, 6:], index.ravel()) for m, (v, index) in TWINS[name]().items()]
+        else:
+            every = [(m, *read_glb(files[f])) for f, m in key]
+        for m, *_ in every:
+            MATERIALS.setdefault(m, DENSE.materials[m] if DENSE and m in DENSE.materials else material(m))
         for solid in (True, False):
-            chosen = [(m, *read_glb(files[f])) for f, m in key if (MATERIALS[m]['mode'] in ('opaque', 'masked')) == solid]
+            chosen = [part for part in every if (MATERIALS[part[0]]['mode'] in ('opaque', 'masked', 'scan', 'leaf')) == solid]
             if chosen:
                 full = name if solid else f'{name}_clear'
                 while full in meshes:
@@ -212,11 +226,11 @@ textures = {}
 
 def picture(file, kind):
     if file not in textures:
-        shutil.copy(z.OUT / file, OUT / 'Textures' / file)
+        shutil.copy(DENSE.pictures[file] if DENSE and file in DENSE.pictures else z.OUT / file, OUT / 'Textures' / file)
         textures[file] = kind
 
 
-KIND = {'baseColor': 'color', 'emissive': 'color', 'normal': 'normal', 'roughness': 'mask', 'metallic': 'mask', 'opacity': 'mask'}
+KIND = {'baseColor': 'color', 'emissive': 'color', 'normal': 'normal', 'roughness': 'mask', 'metallic': 'mask', 'opacity': 'mask', 'arm': 'mask'}
 layers = []
 for name in ('ice', 'rock', 'road', 'dirt', 'snow', 'grass'):
     layers.append({'name': name, **material(name), 'share': json.loads((z.OUT / f'{name}.material').read_text())['propertyValues'].get('baseColor.factor', .4)})
