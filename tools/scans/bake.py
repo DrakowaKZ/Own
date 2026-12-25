@@ -243,21 +243,21 @@ def bake_surfaces():
     # Asphalt after a thaw: wet and icy in the low places, old snow in the others
     base, bump, rough = tile('asphalt_02', 'Diffuse', n, 4), tile('asphalt_02', 'nor_gl', n, 4), tile('asphalt_02', 'arm', n, 4)[..., 1]
     low = cloud(n, 1000, 11, 5) + .25 * (rough - rough.mean())
-    ice = smooth(.10, .34, low)
+    ice = smooth(-.05, .55, low)    # A soft edge, and the grain of the asphalt stays visible in the wet
     old = smooth(.45, .78, -low + .35 * cloud(n, 160, 12, 5))
     rgb = grade(base, (.5, .80, .82, .95)) * (1 - .50 * ice)[..., None]
     rgb = rgb * (1 - old[..., None]) + old[..., None] * SNOW * .93
-    flat = np.clip(ice * .93, 0, 1)[..., None]
+    flat = np.clip(ice * .70, 0, 1)[..., None]
     normal = bump * (1 - flat) + flat * slope(cloud(n, 260, 13, 3), .5)
     normal = normal * (1 - old[..., None]) + old[..., None] * snow_normal
-    road = rgb, normal, np.clip(rough * .9 * (1 - ice) + .07 * ice, 0, 1) * (1 - old) + .7 * old
+    road = rgb, normal, np.clip(rough * .9 * (1 - ice) + .20 * ice, 0, 1) * (1 - old) + .7 * old
     write_surface('road', *road, 11, **terrain(.75))
     write_material('road_top', {'uv.tileU': 1 / 11, 'uv.tileV': 1 / 11, 'roughness.lowerBound': 0.0, 'roughness.upperBound': 1.0},
                    {k: f'scan_road_{k.lower()}.jpg' for k in ('baseColor', 'normal', 'roughness')})
 
     # Slabs of the pavements with snow in the joints
     base, bump, arm = tile('square_concrete_pavers', 'Diffuse', n, 1), tile('square_concrete_pavers', 'nor_gl', n, 1), tile('square_concrete_pavers', 'arm', n, 1)
-    old = smooth(.05, .55, cloud(n, 800, 21, 6) * .8 + 1.6 * (.75 - arm[..., 0]) - .05)[..., None]
+    old = smooth(.05, .55, cloud(n, 800, 21, 6) * .9 + .5 * (.75 - arm[..., 0]) - .12)[..., None]
     wet = smooth(.15, .5, cloud(n, 700, 22, 4))
     write_surface('walk', grade(base, (.35, .82, .82, .92)) * (1 - .35 * wet)[..., None] * (1 - old) + old * SNOW * .95, bump * (1 - old) + old * snow_normal,
                   (arm[..., 1] * (1 - .7 * wet)) * (1 - old[..., 0]) + .7 * old[..., 0], 3.2)
@@ -294,9 +294,9 @@ def bake_sky(turn_to_sun, low):
 
     def paint(rgb, up):
         t = smooth(0, 1, np.clip(up / 55, 0, 1))[..., None]
-        rgb = np.maximum(rgb, 0) * (np.array([1.12, .84, .92]) * (1 - t) + np.array([.80, .68, 1.12]) * t)
+        rgb = np.maximum(rgb, 0) * (np.array([1.12, .91, .84]) * (1 - t) + np.array([.82, .86, 1.06]) * t)
         grey = (rgb @ np.array([.30, .59, .11]))[..., None]
-        return np.maximum(grey + (rgb - grey) * 1.4, 0)
+        return np.maximum(grey + (rgb - grey) * 1.6, 0)
 
     rows, cols = round(8192 * (90 - low) / 360), 8192
     up = 90 - (np.arange(rows) + .5) / rows * (90 - low)
